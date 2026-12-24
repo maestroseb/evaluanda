@@ -65,7 +65,8 @@ var Resumen = (function () {
       criteriosInfo[c.codigo] = { texto: c.texto, descripcion: c.descripcion, curso: c.curso, area: c.area };
       cursoDeCod[c.codigo] = c.curso || '';
     });
-    var pesos = pesosCriterios_(lista, propias, ev);
+    var raTextos = {}; // RA -> su texto, el de «Criterios propios»
+    var pesos = pesosCriterios_(lista, propias, ev, raTextos);
 
     var du = datosUnidades_(ss, unidades);
     var actsPorUnidad = du.actsPorUnidad, rubricas = du.rubricas;
@@ -183,7 +184,7 @@ var Resumen = (function () {
     return {
       ras: Object.keys(rasUsados).sort(cmpCodigo_),
       rasTodos: Object.keys(rasTodosObj).sort(cmpCodigo_),
-      raNota: raNota,
+      raNota: raNota, raTextos: raTextos,
       area: ev.area, curso: ev.curso, color: ev.color || '',
       areas: areasEv, areaNota: areaNota, // clase globalizada ([] en una normal)
       porNivel: porNivel, // evaluación por nivel de alumno (Mixto o ACS)
@@ -559,9 +560,10 @@ var Resumen = (function () {
    * Específica en Primaria, ESO, Infantil…) y, en FP, los pesos del centro
    * (pesoRA / pesoCriterio del mapa propio). La nota de cada competencia es la
    * media de sus criterios y la final, la media de las competencias —igual que
-   * calcula Séneca—. Un criterio sin competencia queda suelto.
+   * calcula Séneca—. Un criterio sin competencia queda suelto. De paso, apunta en
+   * `raTextos` (opcional) el texto de cada RA.
    */
-  function pesosCriterios_(lista, propias, ev) {
+  function pesosCriterios_(lista, propias, ev, raTextos) {
     var esMixto = Curriculo.esMixto(ev.curso), pesos = {};
     lista.forEach(function (c) { pesos[c.codigo] = { ra: c.competencia || '', pRA: '', pCr: '' }; });
     propias.forEach(function (f) {
@@ -570,6 +572,7 @@ var Resumen = (function () {
       if (coincide && f.codigo && pesos[f.codigo]) {
         pesos[f.codigo].pRA = f.pesoRA;
         pesos[f.codigo].pCr = f.pesoCriterio;
+        if (raTextos && f.raTexto && !raTextos[f.competencia]) raTextos[f.competencia] = f.raTexto;
       }
     });
     return pesos;

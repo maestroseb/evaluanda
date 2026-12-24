@@ -10778,6 +10778,11 @@ var App = (function () {
     var m = /^([A-Za-z]{1,4}\s?\d+)\s*[:.\-–]/.exec(ra || '');
     return m ? m[1] : ra;
   }
+  /** RA con su texto de «Criterios propios», si lo tiene: «RA1: Recepciona…» (corregido allí, cambia aquí). */
+  function raNombre_(R, ra) {
+    var t = (R.raTextos || {})[ra], m = t && /^(\S{1,10}(?: \d+)?)(?:\s*[:.–-]\s|$)/.exec(ra);
+    return !t ? ra : m ? m[1] + ': ' + t : t;
+  }
 
   /**
    * Pinta el resumen. Blindado: sin datos aún (se pulsó «Ver» mientras llegaban)
@@ -10858,7 +10863,7 @@ var App = (function () {
     var lblComp = esRaRes_(ras) ? 'RA' : 'Competencias';
     ras.forEach(function (ra, k) {
       resto += '<th class="crit-col ra-col" scope="col"' + (k ? '' : ' data-grupo="' + lblComp + '"') +
-        ' title="' + esc(ra) + '" aria-label="' + esc(ra) + '">' + codCabecera_(raCorto_(ra)) + '</th>';
+        ' title="' + esc(raNombre_(R, ra)) + '" aria-label="' + esc(raNombre_(R, ra)) + '">' + codCabecera_(raCorto_(ra)) + '</th>';
     });
     if (verCrit) criterios.forEach(function (cod, k) {
       var tc = esc(infoCritR(cod).completo);
@@ -12904,7 +12909,7 @@ var App = (function () {
     if (!pares) return '';
     var comps = (R.rasTodos && R.rasTodos.length) ? R.rasTodos : (R.ras || []);
     var datos = comps.map(function (c) {
-      return { cod: raCorto_(c), full: c, al: (R.raNota[al.id] || {})[c], clase: infMediaClase_(R.raNota, c, pares) };
+      return { cod: raCorto_(c), full: raNombre_(R, c), al: (R.raNota[al.id] || {})[c], clase: infMediaClase_(R.raNota, c, pares) };
     }).filter(function (d) { return d.al != null || d.clase != null; });
     if (!datos.length) return '';
     return datos.length >= 3 ? infRadar_(R, datos) : infBarrasVs_(R, datos);
@@ -13145,7 +13150,7 @@ var App = (function () {
     var compSin = comps.filter(function (c) { return compEval.indexOf(c) < 0; });
     var barras = compEval.map(function (c) {
       var v = R.raNota[al.id][c];
-      return '<div class="inf-barra" title="' + esc(c) + '"><span class="inf-barra-lbl">' + esc(raCorto_(c)) + '</span>' +
+      return '<div class="inf-barra" title="' + esc(raNombre_(R, c)) + '"><span class="inf-barra-lbl">' + esc(raCorto_(c)) + '</span>' +
         '<div class="inf-barra-track"><div class="inf-barra-fill" style="width:' + (Math.max(0, Math.min(10, v)) * 10) +
         '%;background:' + colorNota_(v) + '"></div></div>' +
         '<span class="inf-barra-val" style="color:' + colorNota_(v) + '">' + fN(v) + '</span></div>';
@@ -13313,7 +13318,7 @@ var App = (function () {
         (g.n < nAl ? ' (' + (nAl - g.n) + ' sin nota aún)' : '') + (nUds < nTot ? ' · ' + nUds + ' de ' + nTot + ' unidades' : ''),
       bloques: [
         bloque('Por área', R.areas || [], function (a) { return de(R.areaNota, a); }, siglasArea_, ident),
-        bloque('Por competencia', comps, function (c) { return de(R.raNota, c); }, raCorto_, ident),
+        bloque('Por competencia', comps, function (c) { return de(R.raNota, c); }, raCorto_, function (c) { return raNombre_(R, c); }),
         bloque('Por unidad', R.unidades || [], function (u) { return de(R.unidadNota, u.unidadId); },
           function (u) { return etqUdRes_(u) || u.nombre; }, function (u) { return u.nombre; })
       ].filter(function (b) { return b.filas.length; }),
@@ -13890,7 +13895,7 @@ var App = (function () {
       linea('## Competencias específicas' + (esRaRes_(comps) ? ' (resultados de aprendizaje)' : ''));
       var sinEval = comps.filter(function (c) { return raNota[c] == null; });
       comps.forEach(function (c) {
-        if (raNota[c] != null) linea('- ' + c + ': ' + fN(raNota[c]) + (pares ? mc(infMediaClase_(R.raNota, c, pares)) : ''));
+        if (raNota[c] != null) linea('- ' + raNombre_(R, c) + ': ' + fN(raNota[c]) + (pares ? mc(infMediaClase_(R.raNota, c, pares)) : ''));
       });
       if (sinEval.length) linea('- Aún sin evaluar: ' + sinEval.map(raCorto_).join(', '));
     }
@@ -14482,7 +14487,7 @@ var App = (function () {
       (R.criteriosTodos && R.criteriosTodos.length) ? R.criteriosTodos : (R.criterios || []));
     return { ev: ev, R: R, al: al, idx: i, final: R.final[al.id], dm: infDifMedia_(R, al), critG: critG, crits: crits,
       comps: comps.filter(function (c) { return (R.raNota[al.id] || {})[c] != null; })
-        .map(function (c) { return { cod: raCorto_(c), full: c, v: R.raNota[al.id][c] }; }),
+        .map(function (c) { return { cod: raCorto_(c), full: raNombre_(R, c), v: R.raNota[al.id][c] }; }),
       uds: (R.unidades || []).map(function (u) { return { nombre: u.nombre, v: (R.unidadNota[al.id] || {})[u.unidadId] }; })
         .filter(function (u) { return u.v != null; }),
       stats: infStatsAlumno_(R, al), mr: infMejorReforzar_(crits, critG), nev: notaEvInf_(R, al.id, ev.evalId) };

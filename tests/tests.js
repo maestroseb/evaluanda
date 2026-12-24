@@ -367,6 +367,17 @@ ok(rZ.out.length === 1 && rZ.out[0] === 'ZZZ.5.9.9' && rZ.sinMapear === 1 && rZ.
 console.log('4. Agregado ponderado (RA y pesos de FP)');
 
 eval(bloque(srv, 'function agregadoPonderado_(notas, pesos)'));
+// El texto del RA, corregido en «Criterios propios», llega al Resumen: solo el de esta clase.
+(function () {
+  var Curriculo = { esMixto: function () { return false; }, areas: function (x) { return [x]; } };
+  eval(bloque(srv, 'function pesosCriterios_('));
+  eval(bloque(cli, 'function raCorto_(') + bloque(cli, 'function raNombre_('));
+  var fila = function (area, ra, cod, t) { return { curso: 'G', area: area, competencia: ra, codigo: cod, raTexto: t }; }, tx = {};
+  pesosCriterios_([{ codigo: 'a', competencia: 'RA1: Vieja' }, { codigo: 'b', competencia: 'RA2' }],
+    [fila('Otra', 'RA1: Vieja', 'a', 'De otro módulo'), fila('M', 'RA1: Vieja', 'a', 'Corregida'), fila('M', 'RA2', 'b', '')], { curso: 'G', area: 'M' }, tx);
+  ok(raNombre_({ raTextos: tx }, 'RA1: Vieja') === 'RA1: Corregida' && raNombre_({ raTextos: tx }, 'RA2') === 'RA2' && raNombre_({}, 'LCL.1') === 'LCL.1' &&
+    raNombre_({ raTextos: { 'MO.1': 'Texto' } }, 'MO.1') === 'MO.1: Texto', 'Resumen: el RA sale con su texto corregido');
+})();
 
 // Sin pesos (Primaria): idéntico a la media simple, y sin RA en la salida.
 var r1 = agregadoPonderado_({ a: 4, b: 6, c: 8 }, {});
