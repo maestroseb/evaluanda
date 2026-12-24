@@ -1,64 +1,68 @@
 # Protección de datos
 
-Información para dirección y para la persona delegada de protección de datos. Describe cómo funciona la app; **no es
-asesoramiento jurídico** ni sustituye la valoración del centro.
+Para el equipo directivo y la persona delegada de protección de datos. Explica qué hace la app con los datos. **No es un
+informe jurídico**: la decisión es del centro.
 
-## Lo esencial
+## En pocas palabras
 
-- **El centro decide y responde.** Lo habitual es que el centro (o su administración educativa) sea el responsable del
-  tratamiento, y Google, el encargado, con el contrato de Google Workspace que ya tengáis.
-- **El autor de Evaluanda no recibe datos** de vuestra instalación: ni del alumnado ni del profesorado.
-- Es una instalación vuestra: el autor no puede entrar en ella, actualizarla ni daros soporte sobre sus datos.
+- **Las notas están en el Google Drive de cada docente**, no en un servidor de Evaluanda.
+- **El autor de Evaluanda no ve nada** de vuestro centro: ni alumnado, ni notas, ni profesorado.
+- **El centro es quien responde** de los datos, como con cualquier otra herramienta. Normalmente, Google actúa como su
+  proveedor, con el contrato que ya tengáis para vuestras cuentas.
 
-## Qué datos hay y dónde
+## Qué se guarda y dónde
 
-| Dato | Dónde queda |
+| Qué | Dónde |
 |---|---|
-| Grupos, notas, asistencia, observaciones, informes | Hoja de cálculo en el Drive de cada docente |
-| Fotos del alumnado y de trabajos (opcionales) | Archivos privados en el Drive de cada docente |
-| Copias de seguridad: una al día, se guardan 7 | Drive de cada docente |
-| Programaciones, claustro y fichas de diversidad (opcionales) | Archivos compartidos entre quienes participan en el «centro» de la app |
+| Grupos, notas, asistencia, observaciones e informes | En una hoja de cálculo, en el Drive de cada docente |
+| Fotos del alumnado o de sus trabajos (si se usan) | En el Drive de cada docente, sin compartir |
+| Copias de seguridad (una al día; se guardan las 7 últimas) | En el Drive de cada docente |
+| Programaciones, claustro y fichas de diversidad (si se usan) | En archivos compartidos entre las personas que participan |
 
-Los **nombres y las observaciones se guardan cifrados** en la hoja. Protege si alguien abre o recibe el archivo; no es un
-cifrado de extremo a extremo, porque la app tiene que poder leerlos. Las notas y las fotos no van cifradas. **Las fichas de
-diversidad tampoco**: las protegen los permisos de Drive, y solo se comparten con las personas elegidas y con la
-administración y jefatura del «centro» de la app.
-Los archivos que cada docente descarga (traspasos, copias, PDF, Excel) llevan los datos **legibles**.
+## Qué está protegido y qué no
 
-## La cuenta que instala
+- **Los nombres y las observaciones se guardan cifrados.** Si alguien abriera la hoja por error, no podría leerlos. La app
+  sí puede, porque tiene que mostrarlos.
+- **Las notas y las fotos no están cifradas.** Las protege la cuenta de Google de cada docente.
+- **Las fichas de diversidad tampoco están cifradas**, y son lo más delicado. Solo las ven las personas elegidas y quienes
+  tengan el cargo de administración o jefatura dentro de la app.
+- **Lo que se descarga se puede leer.** Un PDF, un Excel o una copia llevan nombres y notas a la vista.
 
-Quien pueda editar el proyecto de Apps Script puede cambiar el código que se ejecuta con los permisos de todo el
-profesorado. Por eso:
+## La cuenta que instala la app
 
-- usad una cuenta del centro, con verificación en dos pasos y acceso para el mínimo de personas;
-- no compartáis el proyecto de Apps Script ni `instalacion.json`;
-- instalad solo versiones descargadas del repositorio oficial.
+Es el punto más importante. Quien entre en esa cuenta podría cambiar la app y llegar a los datos de todo el profesorado:
 
-## Conexiones con el exterior
+- Usad una cuenta del centro, con verificación en dos pasos.
+- Que tengan acceso las menos personas posibles.
+- No compartáis con nadie el proyecto de Google ni el archivo `instalacion.json`.
+- Descargad Evaluanda solo de su [página oficial](https://github.com/maestroseb/evaluanda).
 
-- **Google**: Drive, Hojas, Documentos, Calendar y Classroom, según lo que use cada docente, y las tipografías de Google
-  Fonts, que carga el navegador.
-- **evaluanda.github.io** (GitHub): el currículo, el icono y, si se usa, la página del dictado por voz. No se le envían
-  notas ni nombres, pero, como cualquier web, recibe la dirección IP de quien la visita.
-- **YouTube y otras webs**: solo si alguien pone un vídeo o una imagen suya en una sesión.
-- **Séneca** (Andalucía): solo con la extensión, en el navegador de cada docente.
-- **Inteligencia artificial**: la app no envía datos a ninguna por su cuenta. Hay dos usos que decide cada docente:
-  copiar un texto para pegarlo en una IA, o conectar una IA a su planificación. El conector no da acceso a alumnado ni a
-  notas. Conviene que el centro diga qué se puede pegar en una IA.
-- **Contador de uso**: apagado salvo que lo montéis. Registra correo, nombre y fechas de acceso del profesorado, y hay
-  que informarle.
+## Con qué se conecta
 
-## Permisos que pide
+- **Google:** Drive, Hojas de cálculo, Documentos, Calendar y Classroom, según lo que use cada docente.
+- **La web de Evaluanda:** para cargar los criterios, el icono y el dictado por voz. No recibe nombres ni notas. Como
+  cualquier página, sí ve la dirección de internet (IP) de quien entra.
+- **YouTube y otras páginas:** solo si alguien añade un vídeo o una imagen de allí.
+- **Séneca:** solo en Andalucía y con la extensión, desde el ordenador de cada docente.
+- **Inteligencia artificial:** la app no envía nada por su cuenta. Cada docente puede copiar un texto y pegarlo en una IA,
+  o conectar una a su planificación; esa conexión no da acceso al alumnado ni a las notas. Conviene que el centro diga
+  qué se puede pegar y qué no.
+- **Contador de uso:** está apagado. Si lo activáis, guarda el correo, el nombre y las fechas en que entra cada docente, y
+  hay que avisar al profesorado.
 
-Cada docente los ve al entrar por primera vez y *Ajustes → Permisos* explica para qué sirve cada uno. En Drive, la app
-solo alcanza los archivos que ella misma crea o que se abren con ella; el permiso de Hojas de cálculo es más amplio,
-porque Google no ofrece uno más limitado para lo que necesita.
+## Los permisos que pide
+
+La primera vez, Google muestra una lista de permisos. En *Ajustes → Permisos*, la app explica para qué sirve cada uno.
+
+- En **Drive**, la app solo llega a los archivos que ella crea o que se abren con ella.
+- En **Hojas de cálculo**, el permiso es más amplio de lo que necesita, porque Google no ofrece uno más limitado.
 
 ## Lista para el centro
 
-- [ ] Dirección ha autorizado el uso y se ha consultado a la persona delegada de protección de datos.
-- [ ] El tratamiento está en el registro de actividades del centro, si procede.
-- [ ] Decidido si se usan fotos y fichas de diversidad, que son datos más delicados.
-- [ ] El profesorado sabe que no debe compartir su cuaderno ni dejar descargas en equipos comunes.
-- [ ] Acordado qué pasa con los datos al acabar el curso y cuando alguien deja el centro. Al borrar una cuenta de Google
-      se pierde su cuaderno: antes hay que traspasar los grupos.
+- [ ] Dirección ha dado el visto bueno y se ha consultado a la persona delegada de protección de datos.
+- [ ] Se ha anotado en el registro de actividades de tratamiento, si corresponde.
+- [ ] Se ha decidido si se usan fotos y fichas de diversidad.
+- [ ] El profesorado sabe que no debe compartir su cuaderno ni dejar descargas en ordenadores comunes.
+- [ ] Está claro qué se hace con los datos al acabar el curso.
+- [ ] Está claro qué se hace cuando alguien se va. Si se borra su cuenta de Google, **se pierde su cuaderno**: antes tiene
+      que pasar sus grupos a otra persona.

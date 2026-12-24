@@ -1,40 +1,41 @@
-# Centros andaluces con dominio propio
+# Centros andaluces con cuentas propias
 
-Para centros de Andalucía cuyo profesorado trabaja con cuentas de Google del centro (`@tucentro.es`), por ejemplo
-muchos concertados y privados.
+Para centros de Andalucía donde el profesorado entra en Google con cuentas del centro (`@tucentro.es`), como muchos
+concertados y privados.
 
-## ¿Necesitáis una instalación propia?
+## ¿De verdad necesitáis instalarla?
 
-- **Si vuestro profesorado tiene cuenta `@g.educaand.es`** y puede usarla para esto, no hace falta instalar nada: ya
-  existe una Evaluanda para esas cuentas. Está en <https://evaluanda.github.io>.
-- **Si trabajáis con las cuentas de vuestro dominio**, necesitáis la vuestra. La de `g.educaand.es` no admite cuentas de
-  fuera.
+- **¿Tenéis cuentas `@g.educaand.es` y podéis usarlas para esto?** Entonces no instaléis nada: Evaluanda ya funciona para
+  vosotros en <https://evaluanda.github.io>.
+- **¿Usáis las cuentas de vuestro centro?** Entonces sí: con ellas no se puede entrar en la anterior, y necesitáis la
+  vuestra.
 
-## Puesta en marcha
+## Los pasos
 
-1. Habladlo con dirección y con la persona delegada de protección de datos:
-   [qué deben saber](proteccion-de-datos.md).
-2. Seguid [Instalar y actualizar](instalar.md) con una cuenta de vuestro dominio. En «quién podrá entrar», elegid
-   **solo el dominio**.
-3. Al abrirla por primera vez, elegid **Andalucía**. Se cargan solos los criterios andaluces de Infantil, Primaria, ESO y
-   Bachillerato, con sus saberes básicos.
-4. Probadla con dos o tres personas y enviad después el [mensaje al claustro](para-el-claustro.md).
+1. **Habladlo con dirección** y con quien lleve la protección de datos. Tienen [su propia guía](proteccion-de-datos.md).
+2. **[Instaladla](instalar.md)** con una cuenta del centro. Cuando pregunte quién podrá usarla, elegid solo la gente del
+   centro.
+3. **Abridla y elegid «Andalucía».** Los criterios y los saberes básicos andaluces de Infantil, Primaria, ESO y
+   Bachillerato aparecen solos.
+4. **Probadla** dos o tres personas durante unos días.
+5. **Contádselo al resto** con este [mensaje ya preparado](para-el-claustro.md).
 
-## Séneca
+## ¿Funciona con Séneca?
 
-Al elegir Andalucía, la app queda preparada para Séneca, también con vuestro dominio:
+Sí. Evaluanda puede pasar las notas a Séneca y traer datos de allí:
 
-- **Enviar a Séneca y traer de Séneca** necesitan la extensión **«Evaluanda → Séneca»**, que cada docente instala en su
-  ordenador desde la Chrome Web Store. La app enseña el enlace.
-- No importa que la cuenta de Google del centro y el usuario de Séneca sean distintos: cada docente entra en Séneca como
-  siempre, en el mismo navegador.
-- La extensión no funciona en el móvil, en Safari ni en Firefox. Sin ella se pueden **copiar las notas** a mano.
-- Si vuestro dominio restringe las extensiones de Chrome, la administración tiene que permitirla.
+- Cada docente instala en su ordenador la extensión **«Evaluanda → Séneca»** para Chrome. La app da el enlace.
+- Da igual que vuestra cuenta de Google y vuestro usuario de Séneca sean distintos. Entrad en Séneca como siempre, en el
+  mismo navegador.
+- No funciona en el móvil, ni en Safari o Firefox. Sin la extensión, siempre podéis copiar las notas.
+- Si no os deja instalarla, puede que vuestro centro bloquee las extensiones: preguntad a quien administre las cuentas.
 
-Probad primero con una sola clase y comprobad en Séneca que las notas son correctas.
+**La primera vez, probad con una sola clase** y comprobad en Séneca que las notas están bien.
 
-## Quien ya usaba Evaluanda con `@g.educaand.es`
+## Si alguien ya usaba Evaluanda con `@g.educaand.es`
 
-Son dos cuentas y dos cuadernos distintos; los datos no pasan solos. Para llevar un grupo de una a otra: *Copia de
-seguridad → Traspaso entre docentes → Pasar grupos*, y en la cuenta nueva, *Recibir grupos*. Ese archivo lleva los
-nombres y las notas **sin cifrar**: borradlo al terminar.
+Tendrá dos cuadernos separados, uno por cada cuenta. Para llevar un grupo de uno a otro:
+
+1. En la cuenta antigua: *Copia de seguridad → Pasar grupos*. Se descarga un archivo.
+2. En la cuenta nueva: *Copia de seguridad → Recibir grupos*, y elige ese archivo.
+3. **Borra el archivo al terminar**: contiene nombres y notas que cualquiera podría leer.

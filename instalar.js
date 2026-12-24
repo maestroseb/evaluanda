@@ -90,7 +90,7 @@ async function principal() {
   if (d && d.cuenta !== correo) parar('Esta instalación es de ' + d.cuenta + ', y has entrado como ' + correo + '.');
 
   if (!d) {
-    var r = await preguntar(rl, '\n¿Quién podrá entrar?\n  1) Solo cuentas del dominio de ' + correo + ' (centros con Google Workspace)\n' +
+    var r = await preguntar(rl, '\n¿Quién podrá usar la app?\n  1) Solo la gente de tu centro (cuentas @' + correo.split('@')[1] + ')\n' +
       '  2) Cualquier persona con cuenta de Google\nEscribe 1 o 2: ');
     if (r !== '1' && r !== '2') parar('Respuesta no válida; no se ha creado nada.');
     d = { cuenta: correo, acceso: r === '1' ? 'DOMAIN' : 'ANYONE' };

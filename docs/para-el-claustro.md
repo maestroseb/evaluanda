@@ -1,6 +1,6 @@
 # Mensaje para el profesorado
 
-Cópialo y cambia lo que está entre corchetes.
+Copia este mensaje, cambia lo que está entre corchetes y envíalo.
 
 > **Asunto: Evaluanda, nuestro cuaderno para evaluar por criterios**
 >
@@ -19,7 +19,7 @@ Cópialo y cambia lo que está entre corchetes.
 > **Ten en cuenta:**
 > - Tus datos están en tu Drive. No compartas la hoja «Evaluanda — Cuaderno» ni la edites a mano.
 > - No la uses en ordenadores compartidos sin cerrar la sesión después.
-> - Si descargas un PDF, un Excel o una copia, llevan nombres y notas: guárdalos con cuidado.
+> - Los PDF, Excel y copias que descargues llevan nombres y notas a la vista: guárdalos con cuidado.
 >
 > Dudas: [persona de contacto].
 

@@ -1,36 +1,40 @@
 # Otras comunidades autónomas
 
-Evaluanda funciona en cualquier comunidad. Lo que cambia respecto a Andalucía:
+Evaluanda sirve en cualquier comunidad. Solo cambian tres cosas respecto a Andalucía:
 
-| | Andalucía | Resto |
+| | En Andalucía | En las demás |
 |---|---|---|
-| Criterios de evaluación | Se cargan solos | Los añadís vosotros (abajo, dos formas) |
-| Saberes básicos | Se cargan solos | No disponibles |
-| Plataforma de gestión | Envía a Séneca con una extensión | «Copiar notas», para pegarlas en la vuestra |
+| Criterios de evaluación | Ya vienen puestos | Los añadís vosotros (abajo se explica) |
+| Saberes básicos | Ya vienen puestos | No están disponibles |
+| Pasar las notas | Se envían a Séneca | Se copian y se pegan en vuestra plataforma |
 
-Todo lo demás (grupos, rejilla, rúbricas, planificador, informes, conector de IA) es igual.
+Todo lo demás es igual: grupos, notas, rúbricas, planificador e informes.
 
-## Puesta en marcha
+## Los pasos
 
-1. Leed [Protección de datos](proteccion-de-datos.md) con dirección.
-2. Seguid [Instalar y actualizar](instalar.md). Al abrirla por primera vez, elegid vuestra comunidad.
-3. Decidid cómo tener los criterios. Para una prueba, la forma **A**. Para todo un claustro, la **B**: un solo currículo
-   revisado y común.
-4. Probadla con dos o tres personas y enviad después el [mensaje al claustro](para-el-claustro.md).
+1. **Habladlo con dirección** y con quien lleve la protección de datos. Tienen [su propia guía](proteccion-de-datos.md).
+2. **[Instaladla](instalar.md)**, abridla y elegid vuestra comunidad.
+3. **Añadid los criterios** de una de las dos formas siguientes.
+4. **Probadla** dos o tres personas durante unos días.
+5. **Contádselo al resto** con este [mensaje ya preparado](para-el-claustro.md).
 
-## A) Cada docente importa los suyos
+## Cómo añadir los criterios
 
-En la app: *Importar criterios → Pegar*. Si los criterios están en un PDF o en
-una web, el botón **«Copiar instrucciones para IA»** copia un texto. Se pega
-en cualquier IA (ChatGPT, Gemini, Claude…) junto con el texto oficial, y la IA
-devuelve la tabla lista para pegar. Hay que **revisarla** antes de importarla.
+### Forma sencilla: cada docente añade los suyos
 
-## B) Un mapa común para toda la instalación
+Es la mejor para empezar. No hay que tocar la instalación:
 
-Quien administre la instalación publica un JSON con todos los criterios y se lo
-indica a la app:
+1. En Evaluanda, abre *Importar criterios → Pegar* y pulsa **Copiar instrucciones para IA**.
+2. Pega esas instrucciones en una inteligencia artificial (ChatGPT, Gemini, Claude…), junto con los criterios
+   oficiales de tu comunidad.
+3. Te dará una tabla. **Compárala con el texto oficial**, porque la IA puede equivocarse.
+4. Copia la tabla y pégala en Evaluanda.
 
-1. Pide a una IA que convierta el texto oficial con estas instrucciones:
+### Para todo el centro: unos criterios comunes
+
+Así nadie tiene que añadirlos, y todo el mundo usa los mismos. Es **más técnico**: pídeselo a quien instaló la app.
+
+1. Pega estas instrucciones en una inteligencia artificial, seguidas del texto oficial:
 
    ```
    Convierte los criterios de evaluación oficiales que te paso a continuación en
@@ -50,19 +54,19 @@ indica a la app:
    Texto oficial:
    ```
 
-2. Revisa el resultado y publícalo en una **URL pública** (p. ej. un
-   repositorio público con GitHub Pages). Puede ser un fichero por etapa.
-3. En el editor de Apps Script → ⚙ *Configuración del proyecto* →
-   *Propiedades de la secuencia de comandos*, añade **`MAPA_URLS`** con la URL
-   (o varias, separadas por comas).
-4. Ejecuta `refrescarMapa` en el editor para vaciar la caché.
+2. **Revisa el resultado** con el boletín oficial delante y guárdalo en un archivo terminado en `.json`. Puedes hacer uno
+   por etapa.
+3. Sube el archivo a una página web pública, por ejemplo con GitHub Pages, y copia su dirección.
+4. En <https://script.google.com>, abre el proyecto de Evaluanda → rueda dentada → *Propiedades de la secuencia de
+   comandos*. Añade una propiedad llamada `MAPA_URLS` con esa dirección. Si hay varias, sepáralas con comas.
+5. En el mismo proyecto, entra en *Editor*, elige arriba la función `refrescarMapa` y pulsa **Ejecutar**.
 
-Al actualizar el JSON más adelante, repite el paso 4. Si no, los cambios pueden tardar unas horas en verse.
+Si más adelante corriges el archivo, repite el paso 5 para que se vean los cambios.
 
-**Compártelo.** Si nos lo mandas ([cómo](../CONTRIBUTING.md)), podremos publicarlo y las demás instalaciones de tu
-comunidad lo tendrán sin hacer nada.
+**¿Los compartes?** [Envíanoslos](../CONTRIBUTING.md) y podremos publicarlos para que otros centros de tu comunidad los
+tengan sin hacer nada.
 
 ## Pasar las notas a vuestra plataforma
 
-«Copiar notas» copia una tabla con el alumnado («Apellidos, Nombre») y la nota de cada criterio. Se puede pegar en una
-hoja de cálculo o en la plataforma de gestión, si admite pegar tablas.
+Con **Copiar notas** se copia una tabla con cada alumno o alumna y su nota en cada criterio. Podéis pegarla en una hoja de
+cálculo o en la plataforma de vuestra comunidad, si permite pegar tablas.
