@@ -55,7 +55,7 @@ html[data-estilo="cielo"] .sidebar{--texto-2:#dfe3ef;--texto-3:#c4c9db}
 }
 
 /* Texto oscuro sobre el acento (en la base es blanco, ilegible sobre un acento claro) */
-.sen-badge,.centro-filtros-badge,.centro-mes-cnt,#evid-fab.tiene,
+#evid-fab.tiene,
 table.rejilla thead .esq .dado-cel:hover,.ini-demo{color:var(--sobre-acento)}
 .rt-body ul.rt-check>li[data-done="1"]::before,.rt-render ul.rt-check>li[data-done="1"]::before{color:var(--sobre-acento)}
 .pl-chip-cab[style*="--acento"]{color:var(--sobre-acento)}
@@ -75,7 +75,7 @@ html[data-estilo="cielo"] table.rejilla tbody tr:hover td:is(.idx,.esq){backgrou
 /* Lo que se queda fijo encima del contenido al desplazar (índice de Ajustes,
    cabeceras del planificador y del centro) y el lateral que se abre encima en
    tableta: cristal teñido del cielo, que el texto de debajo no se monte. */
-html[data-estilo="cielo"] :is(.planner-fija,.pl-esq,.centro-col-tit,.aj-indice,.sidebar.abierta){
+html[data-estilo="cielo"] :is(.planner-fija,.pl-esq,.aj-indice,.sidebar.abierta){
   background:color-mix(in srgb,var(--cielo-1) 92%,transparent);
   -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
 /* La NOTA, pegada a la derecha en escritorio: opaca (con su color de semáforo),

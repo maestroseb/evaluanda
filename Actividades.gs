@@ -1036,7 +1036,7 @@ var Actividades = (function () {
   }
 
   return {
-    listar_: listar_, porUnidad_: porUnidad_, idsPorUnidad_: idsPorUnidad_, crear_: crear_, crearVarias_: crearVarias_,
+    parseCodigos_: parseCodigos_, listar_: listar_, porUnidad_: porUnidad_, idsPorUnidad_: idsPorUnidad_, crear_: crear_, crearVarias_: crearVarias_,
     validar_: validarActividad_,
     editar_: editar_, copiarLista_: copiarLista_,
     eliminar_: eliminar_, borrarDeUnidad_: borrarDeUnidad_,

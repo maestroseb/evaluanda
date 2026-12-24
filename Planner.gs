@@ -2461,7 +2461,7 @@ var Planner = (function () {
     quitarPlantillaCat_: quitarPlantillaCat_,
     migrarProvisionales_: migrarProvisionales_, migrarCursos_: migrarCursos_,
     invalidarBackfillPlanner_: invalidarBackfillPlanner_,
-    listarCurso_: listarCurso_, listarUCurso_: listarUCurso_, numerarU_: numerarU_,
+    listarCurso_: listarCurso_, listarUCurso_: listarUCurso_, numerarU_: numerarU_, textoPlano_: textoPlano_,
     listarU_: listarU_, crearU_: crearU_, editarU_: editarU_, eliminarU_: eliminarU_,
     numeroLibreU_: numeroLibreU_, marcarEstado_: marcarEstado_, fusionarU_: fusionarU_,
     sincronizarUClase_: sincronizarUClase_,

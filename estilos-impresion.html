@@ -23,6 +23,16 @@
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .rimp-hoja { page: rimp-rub; }
   .rimp-hoja + .rimp-hoja { break-before: page; }
+  /* Hoja de sustitución (Centro): vertical y para leer de pie, con letra mayor. */
+  @page rimp-sust { size: A4 portrait; margin: 14mm; }
+  .rimp-sust { page: rimp-sust; font-size: 11pt; line-height: 1.45; }
+  .rimp-sust h1 { margin: 0 0 1mm; font-size: 17pt; }
+  .rimp-sust p { margin: 0; }
+  .rimp-sust table { width: 100%; margin: 6mm 0; border-collapse: collapse; }
+  .rimp-sust :is(td, th) { padding: 2.5mm 3mm; border: .6pt solid #9aa0ab; text-align: left; vertical-align: top; }
+  .rimp-sust tr { break-inside: avoid; }
+  .rimp-sust small { display: block; margin-top: 1mm; font-size: 9.5pt; white-space: pre-line; color: #4b5160; }
+  .rimp-sust .nota { white-space: pre-line; }
   #rimp-zona .g-top   { --ib: #d8e6fe; --it: #1c56b0; }
   #rimp-zona .g-alta  { --ib: #e3f6dd; --it: #2e6b1f; }
   #rimp-zona .g-media { --ib: #fdf4d3; --it: #7a5f00; }
@@ -94,6 +104,7 @@
     .rimp-ventana #rimp-zona { overflow-x: auto; padding: 12px; }
     .rimp-ventana .rimp-hoja { min-width: 900px; max-width: 277mm; margin: 0 auto 12px; padding: 9mm 10mm;
       background: #fff; border-radius: 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+    .rimp-ventana .rimp-sust { min-width: 0; max-width: 190mm; }
   }
   /* ─── Columnas rápidas: sección del menú «+ Nueva» y su editor ─── */
   #menu-nuevo-col { min-width: 280px; }

@@ -229,6 +229,6 @@ module.exports = function (ok) {
   var f0 = como(LUIS, 'diversidadGuardarApartado', como(LUIS, 'diversidadVista').alumnos[0].alumnoId, 'medidas', '= ritmo');
   ok(!f0.error, 'guardar un apartado de la ficha');
   como(ANA, 'centroCambiarRol', id, LUIS, 'jefatura');
-  ok(!como(LUIS, 'centroMarcarAusencia', EVA, '2026-12-24', F).error, 'marcar una ausencia');
+  ok(!como(LUIS, 'centroGuardarAusencias', [{ email: EVA, motivo: F }], []).error, 'marcar una ausencia');
   ok(JSON.stringify(gas.datos.ss).indexOf('#ERROR!') < 0, 'al editar tampoco queda ninguna fórmula');
 };

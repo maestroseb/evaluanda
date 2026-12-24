@@ -1,12 +1,11 @@
 /**
- * Centro (claustro compartido) — identidad y pertenencia.  [rebanada 1 de 3]
+ * Centro (claustro compartido) — identidad, pertenencia y programaciones.
  *
  * Un "centro" es un cuaderno común (hoja de cálculo) donde el profesorado de un
  * mismo cole publica sus programaciones para verlas entre sí, con un tablón de
  * ausencias del día. Este archivo cubre lo básico: crear el centro, invitar,
- * unirse, listar mis centros (multi-centro), roles y cambio de administrador.
- * PUBLICAR programaciones, la _agenda y el tablón de _ausencias vienen en las
- * rebanadas 2 y 3.
+ * unirse, listar mis centros (multi-centro), roles y cambio de administrador;
+ * compartir programaciones, las clases de cada día (_agenda) y las _ausencias.
  *
  * Claves del diseño (ver la propuesta de arquitectura del proyecto):
  *  - El cuaderno del centro NO vive en tu Drive (el del dueño del código): vive
@@ -20,8 +19,8 @@
  *  - Multi-centro: un interino puede pertenecer a varios coles. La lista de
  *    centros y cuál está activo viven en las propiedades del usuario, igual que
  *    `cuadernoId` o `cursoActivo`.
- *  - Solo programación: aquí nunca viaja alumnado ni notas (eso se blinda en la
- *    rebanada de publicación).
+ *  - Solo programación: aquí nunca viaja alumnado ni notas (ver contenidoArea_
+ *    y agendaProxima_).
  */
 
 /** Cabeceras de cada pestaña del cuaderno del CENTRO (distinto del personal). */
@@ -30,15 +29,17 @@ var CENTRO_ESQUEMA = {
   // Quién pertenece y con qué rol. 'nombre' va en claro: es profesorado, no
   // alumnado (nada que cifrar). rol: admin | jefatura | miembro.
   // 'propuesto' = 'admin' si falta que alguien confirme ese cargo. 'firma': ver
-  // CentroFirma.gs (una fila sin firma válida no da ningún permiso).
-  _roster: ['email', 'nombre', 'rol', 'estado', 'unido', 'propuesto', 'firma'],
-  // Programación de un área completa publicada por un profe (rebanada 2).
+  // CentroFirma.gs (una fila sin firma válida no da ningún permiso). 'puesto'
+  // («Tutoría de 3ºB», «Inglés») es solo informativo: va fuera de la firma.
+  _roster: ['email', 'nombre', 'rol', 'estado', 'unido', 'propuesto', 'firma', 'puesto'],
+  // Programación de un área completa publicada por un profe.
   // 'contenido' es JSON (unidades + sesiones + criterios; sin alumnado ni notas).
   _publicaciones: ['pubId', 'email', 'area', 'curso', 'cursoAcademico', 'titulo', 'contenido', 'actualizado', 'version'],
-  // Agenda diaria para el tablón de ausencias (rebanada 3): una fila por
-  // profe/día/franja con la sesión que toca (título/páginas/deberes).
+  // Clases de los próximos días: una fila por profe/día/franja. 'sesion' es
+  // JSON: { fin, area, curso, grupo } y, si hay sesión, { titulo, unidad,
+  // paginas, deberes, descripcion }.
   _agenda: ['email', 'fecha', 'hora', 'clase', 'sesion', 'actualizado'],
-  // Ausencias del día, marcadas por admin o jefatura (rebanada 3).
+  // Ausencias del día, marcadas por admin o jefatura.
   _ausencias: ['fecha', 'email', 'motivo', 'marcadoPor', 'creado']
   // NOTA: la pestaña de planificación compartida (_planCompartido) NO se define
   // aquí a propósito. La crea de forma perezosa PlanCompartido.gs (solo cuando
@@ -75,9 +76,8 @@ function centroEstado() {
 
 /**
  * Vista completa del Centro en UNA sola llamada: estado, nombre, mi rol, roster,
- * ausencias de hoy y programaciones. Abre la hoja como mucho una vez (y con
- * caché compartida, a menudo ninguna). Sustituye a encadenar tres llamadas
- * (estado, ausencias de hoy y programaciones).
+ * ausencias y clases de hoy, y programaciones. Abre la hoja como mucho una vez
+ * (y con caché compartida, a menudo ninguna).
  */
 function centroVista() {
   Centro.exigirDisponible_();
@@ -127,12 +127,6 @@ function centroTraspasarAdmin(centroId, email) {
   return Centro.traspasarAdmin_(centroId, email);
 }
 
-/** Roster de un centro (para las pantallas de gestión del admin). */
-function centroRoster(centroId) {
-  Centro.exigirDisponible_();
-  return Centro.roster_(Centro.abrir_(centroId));
-}
-
 /** Elimina a un miembro del centro (admin): lo saca del roster y le quita acceso. */
 function centroEliminarMiembro(centroId, email) {
   Centro.exigirDisponible_();
@@ -157,24 +151,39 @@ function centroConfirmar(centroId, sel) {
   return Centro.confirmar_(centroId, sel || {});
 }
 
+/** Puesto de un miembro («Tutoría de 3ºB»): cada cual el suyo; administración, el de cualquiera. */
+function centroPuesto(centroId, email, puesto) {
+  Centro.exigirDisponible_();
+  return Centro.puesto_(centroId, email, puesto);
+}
+
 /** Reenvía el correo de invitación (con el código) a un miembro. */
 function centroReenviar(centroId, email) {
   Centro.exigirDisponible_();
   return Centro.reenviar_(centroId, email);
 }
 
-// ---- publicar / ver programaciones (rebanada 2) ----
-
-/** Publica (o actualiza) la programación de un área/curso en el centro activo. */
-function centroPublicar(area, curso) {
+/** Recuerda por correo a un miembro que no comparte que puede hacerlo (admin o jefatura). */
+function centroRecordar(email) {
   Centro.exigirDisponible_();
-  return Centro.publicar_(area, curso);
+  exigirPermiso_('correo');
+  return Centro.recordar_(email);
 }
 
-/** Retira del centro mi programación de un área/curso. */
-function centroDespublicar(area, curso) {
+// ---- compartir / ver programaciones ----
+
+/**
+ * Comparte (o actualiza) y retira mis programaciones del centro activo, y enciende o
+ * apaga la actualización nocturna. sel: { poner: [{area, curso}], quitar: [{area, curso}],
+ * auto: true|false (sin él, no se toca) }. Devuelve la vista ya al día.
+ */
+function centroCompartir(sel) {
   Centro.exigirDisponible_();
-  return Centro.despublicar_(area, curso);
+  sel = sel || {};
+  if (sel.auto) exigirPermiso_('tareas');
+  Centro.compartir_(sel.poner, sel.quitar);
+  if (sel.auto != null) Centro.autoSyncActivar_(!!sel.auto);
+  return Centro.vista_();
 }
 
 /** Contenido completo de una programación publicada (para verla). */
@@ -183,29 +192,16 @@ function centroProgramacion(pubId) {
   return Centro.programacion_(pubId);
 }
 
-/** Sesiones (de todas las programaciones) con fecha en [desde, hasta], para la vista semanal. */
-function centroSemana(desde, hasta) {
+/** Sesiones de todas las programaciones con fecha en [desde, hasta], para el calendario. */
+function centroSesiones(desde, hasta) {
   Centro.exigirDisponible_();
-  return Centro.semana_(desde, hasta);
+  return Centro.sesiones_(desde, hasta);
 }
 
-/** Datos del panel de publicar: áreas publicables + estado de la sync nocturna. */
+/** Datos del panel de compartir: mis áreas (y qué ha cambiado en ellas) + la actualización nocturna. */
 function centroPublicarInfo() {
   Centro.exigirDisponible_();
   return { areas: Centro.publicables_(), autoSync: Centro.autoSyncEstado_().on };
-}
-
-/** Publica (o actualiza) de golpe TODAS mis áreas en el centro activo. */
-function centroPublicarTodo() {
-  Centro.exigirDisponible_();
-  return Centro.publicarTodo_();
-}
-
-/** Activa/desactiva la sincronización nocturna (crea o borra el trigger). */
-function centroAutoSyncActivar(on) {
-  Centro.exigirDisponible_();
-  if (on) exigirPermiso_('tareas');
-  return Centro.autoSyncActivar_(!!on);
 }
 
 /**
@@ -217,24 +213,19 @@ function centroSyncNocturno() {
   Centro.syncNocturno_();
 }
 
-// ---- ausencias del día + agenda (rebanada 3) ----
+// ---- ausencias del día + agenda ----
 
-/** Marca una ausencia (admin o jefatura). fecha vacía = hoy. */
-function centroMarcarAusencia(email, fecha, motivo) {
+/** Guarda de una vez quién falta hoy (admin o jefatura). poner: [{email, motivo}]; quitar: [email]. */
+function centroGuardarAusencias(poner, quitar) {
   Centro.exigirDisponible_();
-  return Centro.marcarAusencia_(email, fecha, motivo);
+  Centro.guardarAusencias_(poner || [], quitar || []);
+  return Centro.vista_();
 }
 
-/** Quita una ausencia (admin o jefatura). fecha vacía = hoy. */
-function centroQuitarAusencia(email, fecha) {
+/** Clases de hoy de un docente, con todo el detalle (para preparar su sustitución). */
+function centroAgendaDia(email) {
   Centro.exigirDisponible_();
-  return Centro.quitarAusencia_(email, fecha);
-}
-
-/** Agenda publicada de un docente para un día (para el tablón de ausencias). */
-function centroAgendaDia(email, fecha) {
-  Centro.exigirDisponible_();
-  return Centro.agendaDia_(email, fecha);
+  return Centro.agendaDia_(email);
 }
 
 var Centro = (function () {
@@ -296,7 +287,7 @@ var Centro = (function () {
   }
 
   /** Añade (o actualiza) un centro en mi lista y lo enlaza al curso actual. */
-  function recordar_(ficha) {
+  function apuntar_(ficha) {
     var lista = mios_().filter(function (c) { return c.id !== ficha.id; });
     lista.push({ id: ficha.id, nombre: ficha.nombre, rol: ficha.rol });
     ponerPropUsuario_('centros', JSON.stringify(lista));
@@ -406,6 +397,7 @@ var Centro = (function () {
     var n = Number(getMeta_(ss, 'rev')) || 0;
     setMeta_(ss, 'rev', n + 1);
     cacheRemove_('vf', ss.getId()); // cualquier escritura invalida la vista cacheada
+    cacheRemove_('hoy', ss.getId());
     return n + 1;
   }
 
@@ -416,15 +408,37 @@ var Centro = (function () {
   // apertura; el resto lee de caché. Se borra sola al escribir (subirRev_) y con
   // un TTL corto (por si cambia el día). Nunca se cachea nada específico de un
   // usuario: el rol/«mía» se calcula encima del payload compartido.
+  // Cada clave admite 100 KB: lo que no cabe (un claustro grande) va en trozos, y en su
+  // clave queda «#sello:cuántos». El sello evita juntar trozos de dos escrituras.
   function cacheGet_(tipo, id) {
-    try { var v = CacheService.getScriptCache().get('c:' + tipo + ':' + id); return v ? JSON.parse(v) : null; }
-    catch (e) { return null; }
+    try {
+      var k = 'c:' + tipo + ':' + id, c = CacheService.getScriptCache(), v = c.get(k), m = /^#(\w+):(\d+)$/.exec(v || '');
+      if (m) {
+        var ks = clavesTrozos_(m[1], +m[2]), t = c.getAll(ks);
+        if (ks.some(function (x) { return t[x] == null; })) return null;
+        v = ks.map(function (x) { return t[x]; }).join('');
+      }
+      return v ? JSON.parse(v) : null;
+    } catch (e) { return null; }
   }
   function cachePut_(tipo, id, obj, ttl) {
     try {
-      var s = JSON.stringify(obj);
-      if (s.length < 95000) CacheService.getScriptCache().put('c:' + tipo + ':' + id, s, ttl || 300);
+      // 30 000 caracteres: menos de 100 KB aunque todos ocupen tres bytes.
+      var k = 'c:' + tipo + ':' + id, c = CacheService.getScriptCache(), t = partirTexto_(JSON.stringify(obj), 30000), v = t[0];
+      if (t.length > 40) return;
+      if (t.length > 1) {
+        var sello = Utilities.getUuid().replace(/-/g, ''), m = {};
+        clavesTrozos_(sello, t.length).forEach(function (x, i) { m[x] = t[i]; });
+        c.putAll(m, ttl || 300);
+        v = '#' + sello + ':' + t.length;
+      }
+      c.put(k, v, ttl || 300);
     } catch (e) { /* sin caché: se seguirá leyendo de la hoja */ }
+  }
+  function clavesTrozos_(sello, n) {
+    var l = [];
+    for (var i = 0; i < n; i++) l.push('c:t:' + sello + ':' + i);
+    return l;
   }
   function cacheRemove_(tipo, id) {
     try { CacheService.getScriptCache().remove('c:' + tipo + ':' + id); } catch (e) {}
@@ -437,24 +451,47 @@ var Centro = (function () {
    */
   function payloadCentro_(cId) {
     var cached = cacheGet_('vf', cId);
-    if (cached) return cached;
+    if (cached && cached.fecha === hoyIso_()) return cached;
     var ss = abrir_(cId);
     var pubs = leerPublicaciones_(ss).map(function (p) {
       return { pubId: p.pubId, email: p.email, area: p.area, curso: p.curso,
-        cursoAcademico: p.cursoAcademico, titulo: p.titulo, actualizado: p.actualizado };
+        cursoAcademico: p.cursoAcademico, titulo: p.titulo, actualizado: p.actualizado, uds: resumenUnidades_(p) };
     });
     var hoy = hoyIso_();
     var da = ss.getSheetByName('_ausencias').getDataRange().getValues();
     var aus = [];
     for (var i = 1; i < da.length; i++) {
-      if (fechaCelda_(da[i][0]) === hoy && da[i][1]) aus.push({ email: da[i][1], motivo: da[i][2] || '' });
+      if (fechaCelda_(da[i][0]) === hoy && da[i][1]) aus.push({ email: da[i][1], motivo: textoNombreCelda_(da[i][2]) });
     }
     var r = leerRoster_(ss);
     var payload = { nombre: getMeta_(ss, 'nombre'), roster: miembrosDe_(r), principal: r.principal,
       alteradas: r.filas.filter(function (x) { return !x.ok; }).length,
       programaciones: pubs, ausencias: aus, fecha: hoy };
     cachePut_('vf', cId, payload, 300);
+    clasesHoy_(cId, ss); // ya abierta: de paso, las clases de hoy
     return payload;
+  }
+
+  /**
+   * Clases de hoy de todo el claustro, sin el detalle (páginas, deberes y explicación
+   * van en agendaDia_): [{ email, hora, fin, clase, area, curso, grupo, titulo, unidad }].
+   */
+  function clasesHoy_(cId, ss) {
+    var hoy = hoyIso_(), c = ss ? null : cacheGet_('hoy', cId);
+    if (c && c.fecha === hoy) return c.clases;
+    var clases = leerAgenda_(ss || abrir_(cId), hoy).map(function (x) {
+      return { email: x.email, hora: x.hora, fin: x.fin, clase: x.clase, area: x.area, curso: x.curso,
+        grupo: x.grupo, titulo: x.titulo, unidad: x.unidad };
+    });
+    cachePut_('hoy', cId, { fecha: hoy, clases: clases }, 300);
+    return clases;
+  }
+
+  /** Unidades de una programación para el índice y su buscador: [[nombre, fecha de su última sesión]]. */
+  function resumenUnidades_(p) {
+    return (parseContenido_(p.contenido).unidades || []).map(function (u) {
+      return [String(u.nombre || ''), (u.sesiones || []).reduce(function (f, s) { return s.fecha > f ? s.fecha : f; }, '')];
+    });
   }
 
   /** Mi rol en el payload del centro ('' si no soy miembro activo). */
@@ -479,21 +516,21 @@ var Centro = (function () {
     var yo = yo_();
     var estado = { disponible: true, centros: mios_(), activo: activo_(), yo: yo };
     var vacia = { estado: estado, nombre: '', rol: '', roster: [],
-      ausencias: { fecha: hoyIso_(), ausentes: [], puedoMarcar: false }, programaciones: [] };
+      ausencias: { fecha: hoyIso_(), ausentes: [], puedoMarcar: false }, clasesHoy: [], programaciones: [] };
     if (!estado.activo) return vacia;
     var p = payloadCentro_(estado.activo);
     var miRol = rolEn_(p, yo);
     // Sin ser miembro activo (eliminado, de baja) no se sirve NADA del centro:
     // el payload puede venir de la caché compartida, que no pasa por Drive.
     if (!miRol) return vacia;
-    var nombres = {};
-    (p.roster || []).forEach(function (m) { nombres[m.email] = m.nombre || m.email; });
+    var nombres = {}, dentro = {};
+    (p.roster || []).forEach(function (m) { nombres[m.email] = m.nombre || m.email; dentro[m.email] = m.estado === 'activo'; });
     var ausentes = (p.ausencias || []).map(function (a) {
       return { email: a.email, nombre: nombres[a.email] || a.email, motivo: a.motivo };
     });
-    var progs = (p.programaciones || []).map(function (x) {
-      return { pubId: x.pubId, area: x.area, curso: x.curso, cursoAcademico: x.cursoAcademico,
-        titulo: x.titulo, actualizado: x.actualizado, autor: nombres[x.email] || x.email, mia: x.email === yo };
+    var progs = (p.programaciones || []).filter(vigente_).map(function (x) {
+      return { pubId: x.pubId, area: x.area, curso: x.curso, titulo: x.titulo, actualizado: x.actualizado,
+        email: x.email, autor: nombres[x.email] || x.email, mia: x.email === yo, uds: x.uds || [] };
     }).sort(function (a, b) {
       if (a.autor !== b.autor) return a.autor < b.autor ? -1 : 1;
       return a.titulo < b.titulo ? -1 : a.titulo > b.titulo ? 1 : 0;
@@ -507,8 +544,21 @@ var Centro = (function () {
       }).map(function (m) { return { email: m.email, nombre: nombres[m.email] }; }) : [],
       alteradas: miRol === 'admin' ? p.alteradas || 0 : 0,
       ausencias: { fecha: p.fecha, ausentes: ausentes, puedoMarcar: miRol === 'admin' || miRol === 'jefatura' },
+      clasesHoy: clasesHoy_(estado.activo).filter(function (x) { return dentro[x.email]; }), // quien se fue ya no da clase aquí
       programaciones: progs
     };
+  }
+
+  /**
+   * ¿Es una programación de este año escolar? Las de años anteriores se quedan en la
+   * hoja, pero no se enseñan mezcladas. Un curso creado a mano lleva un id propio de
+   * cada docente: ahí decide cuándo se actualizó (desde julio ya se prepara el siguiente).
+   */
+  function vigente_(p) {
+    var ca = String(p.cursoAcademico || ''), anio = Cursos.actual_().slice(0, 4);
+    if (ca === Cursos.activo_()) return true;
+    if (/^\d{4}-\d{4}$/.test(ca)) return ca.slice(0, 4) >= anio;
+    return textoFechaCelda_(p.actualizado) >= anio + '-07-01';
   }
 
   // ---- roster ----
@@ -519,7 +569,7 @@ var Centro = (function () {
     ss.getSheetByName('_roster').getDataRange().getValues().forEach(function (r, i) {
       if (!i || !r[0]) return;
       var m = { fila: i + 1, email: String(r[0]), nombre: String(r[1]), rol: String(r[2]), estado: String(r[3]), unido: r[4],
-        propuesto: String(r[5] || '') };
+        propuesto: String(r[5] || ''), puesto: String(r[7] || '') };
       m.ok = !vistos[m.email] && CentroFirma.vale_(r[6], 'roster', cId, e.epoca, partesRoster_(m));
       if (m.ok) vistos[m.email] = true;
       filas.push(m);
@@ -531,10 +581,10 @@ var Centro = (function () {
   /** Miembros que cuentan. El principal lo es siempre, aunque le hayan tocado o borrado la fila. */
   function miembrosDe_(r) {
     var out = r.filas.filter(function (m) { return m.ok; }).map(function (m) {
-      return { email: m.email, nombre: m.nombre, rol: m.rol, estado: m.estado, unido: m.unido, propuesto: m.propuesto };
+      return { email: m.email, nombre: m.nombre, rol: m.rol, estado: m.estado, unido: m.unido, propuesto: m.propuesto, puesto: m.puesto };
     });
     if (r.principal && !out.some(function (m) { return m.email === r.principal; })) {
-      out.push({ email: r.principal, nombre: '', rol: 'admin', estado: 'activo', unido: '', propuesto: '' });
+      out.push({ email: r.principal, nombre: '', rol: 'admin', estado: 'activo', unido: '', propuesto: '', puesto: '' });
     }
     return out;
   }
@@ -571,7 +621,7 @@ var Centro = (function () {
   function valoresRoster_(cId, m, n) {
     m.nombre = CentroFirma.texto_(m.nombre);
     return [m.email, m.nombre, m.rol, m.estado, m.unido instanceof Date ? m.unido.toISOString() : String(m.unido || ''),
-      m.propuesto || '', CentroFirma.firmar_('roster', cId, n, partesRoster_(m))];
+      m.propuesto || '', CentroFirma.firmar_('roster', cId, n, partesRoster_(m)), CentroFirma.texto_(m.puesto)];
   }
 
   /** Alta o cambio de UNA fila que no retira permisos a nadie (bajo el lock). */
@@ -606,6 +656,19 @@ var Centro = (function () {
     // Al final: si algo falla antes, las filas nuevas ya valen y nadie se queda fuera.
     SpreadsheetApp.flush();
     CentroFirma.ponerEstado_(cId, { epoca: n, principal: principal });
+  }
+
+  function puesto_(centroId, email, puesto) {
+    var ss = abrir_(centroId);
+    return { roster: conLockCentro_(function () {
+      var r = leerRoster_(ss), yo = yo_(), rol = rolEn_({ roster: miembrosDe_(r) }, yo), m = deEmail_(r, email);
+      if (!rol || (email !== yo && rol !== 'admin')) throw new Error('El puesto lo cambia cada docente o quien administra el centro.');
+      if (!m) throw new Error('Esa persona no está en el centro.');
+      m.puesto = String(puesto || '').trim().slice(0, 60);
+      ponerRoster_(ss, r, m);
+      subirRev_(ss);
+      return roster_(ss);
+    }, 'Los miembros') };
   }
 
   function rolDe_(ss, email) { return rolEn_({ roster: roster_(ss) }, email); }
@@ -732,7 +795,7 @@ var Centro = (function () {
     }, 'El centro');
     var f = ficha_(ss);
     f.ubicacion = creado.ubicacion; // el fichero recién creado ya sabe dónde nació
-    recordar_(f);
+    apuntar_(f);
     return { ficha: f, codigo: creado.id, estado: centroEstado() };
   }
 
@@ -757,7 +820,7 @@ var Centro = (function () {
       subirRev_(ss);
     }, 'El centro');
     var f = ficha_(ss);
-    recordar_(f);
+    apuntar_(f);
     return { ficha: f, estado: centroEstado() };
   }
 
@@ -786,7 +849,7 @@ var Centro = (function () {
     var ss = abrir_(centroId);
     exigirAdmin_(ss);
     var limpios = (emails || []).map(function (e) { return String(e || '').trim().toLowerCase(); })
-      .filter(function (e) { return e && e.indexOf('@') > 0; });
+      .filter(function (e) { return /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(e); });
     if (!limpios.length) throw new Error('Añade al menos un correo válido.');
     var nombreCentro = getMeta_(ss, 'nombre') || 'tu centro';
     var añadidos = [];
@@ -836,8 +899,8 @@ var Centro = (function () {
       quien + ' te ha invitado al Centro «' + nombreCentro + '» de ' + app + '.\n\n' +
       'Para entrar:\n' +
       '  1) Abre ' + app + ' con tu cuenta.\n' +
-      '  2) Pulsa el botón de editar el curso escolar (arriba).\n' +
-      '  3) «Centro del cole» → «Unirme con un código».\n' +
+      '  2) En Ajustes → «Este curso», activa «Planificación del Centro».\n' +
+      '  3) Entra en «Centro», en el menú, y pulsa «Unirme con un código».\n' +
       '  4) Pega este código:\n\n' +
       '     ' + codigo + '\n\n' +
       'Tus datos siguen siendo tuyos; no tienes que abrir ninguna hoja de cálculo.';
@@ -862,6 +925,25 @@ var Centro = (function () {
       );
     } catch (e) { Logger.log('Centro.reenviar_ share: ' + e); }
     enviarInvitacion_(email, nombreCentro, centroId);
+    return { ok: true };
+  }
+
+  /** Recordatorio a quien aún no comparte (como mucho uno cada seis horas por persona). */
+  function recordar_(email) {
+    var cId = activo_();
+    if (!cId) throw new Error('No tienes un centro activo.');
+    var p = exigirMiembro_(cId), rol = rolEn_(p, yo_());
+    if (rol !== 'admin' && rol !== 'jefatura') throw new Error('Solo administración o jefatura puede enviar recordatorios.');
+    var m = p.roster.filter(function (x) { return x.email === email && x.estado === 'activo'; })[0];
+    if (!m) throw new Error('Esa persona todavía no ha entrado en el centro.');
+    if (cacheGet_('rec', cId + ':' + email)) throw new Error('Hace poco ya se le ha enviado un recordatorio.');
+    var app = CONFIG.NOMBRE_APP;
+    MailApp.sendEmail({ to: email, name: app, subject: '¿Compartes tus programaciones con «' + p.nombre + '»?',
+      body: (nombreDe_() || yo_()) + ' te recuerda que puedes compartir tus programaciones con tu claustro en ' + app + '. ' +
+        'Así, si un día faltas, quien te sustituya sabrá qué toca.\n\n' +
+        'Abre ' + app + ', entra en «Centro» y pulsa «Compartir las mías».\n\n' +
+        'Se comparten las unidades, las sesiones y sus fechas. Nunca el alumnado ni las notas.' });
+    cachePut_('rec', cId + ':' + email, 1, 21600);
     return { ok: true };
   }
 
@@ -973,7 +1055,7 @@ var Centro = (function () {
     }
     subirRev_(ss);
     // Actualiza mi rol en mi lista local.
-    recordar_(ficha_(ss));
+    apuntar_(ficha_(ss));
     return { ficha: ficha_(ss), roster: roster_(ss) };
   }
 
@@ -1004,12 +1086,19 @@ var Centro = (function () {
   // Tope real de Sheets: 50 000 caracteres por celda. Dejamos margen.
   var LIMITE_CELDA = 45000;
 
-  /** Parte una cadena larga en trozos de como mucho `limite` caracteres. */
+  /**
+   * Parte una cadena larga en trozos de como mucho `limite` caracteres. Ninguno empieza por
+   * lo que Sheets interpretaría (' = + - @) ni por la segunda mitad de un emoji.
+   */
   function partirTexto_(txt, limite) {
     txt = String(txt || '');
     if (txt.length <= limite) return [txt];
     var partes = [];
-    for (var i = 0; i < txt.length; i += limite) partes.push(txt.substr(i, limite));
+    for (var i = 0, j; i < txt.length; i = j) {
+      j = i + limite;
+      while (j < txt.length && j > i + 1 && /['=+\-@\uDC00-\uDFFF]/.test(txt.charAt(j))) j--;
+      partes.push(txt.slice(i, j));
+    }
     return partes;
   }
 
@@ -1034,43 +1123,38 @@ var Centro = (function () {
     return textoFechaCelda_(v).slice(0, 10);
   }
 
-  function leerPublicaciones_(ss, conContenido) {
+  function leerPublicaciones_(ss) {
     var sh = ss.getSheetByName('_publicaciones');
     var d = sh.getDataRange().getValues();
     return d.slice(1).filter(function (r) { return r[0]; }).map(function (r) {
-      var o = {
+      return {
         pubId: idSeguro_(r[0]), // la hoja la edita cualquier miembro y el id va en atributos HTML
-        email: r[1], area: r[2], curso: r[3], cursoAcademico: r[4],
-        titulo: r[5], actualizado: r[7], version: Number(r[8]) || 0
+        email: r[1], area: textoNombreCelda_(r[2]), curso: textoNombreCelda_(r[3]), cursoAcademico: r[4],
+        titulo: textoNombreCelda_(r[5]), contenido: contenidoDeFila_(r), actualizado: r[7], version: Number(r[8]) || 0
       };
-      // El contenido puede ser grande (una programación entera): solo se reúne
-      // cuando de verdad hace falta, para no cargarlo en las vistas de listado.
-      if (conContenido) o.contenido = contenidoDeFila_(r);
-      return o;
     });
   }
 
+  /** Unidades y sesiones de clase del cuaderno PROPIO en el curso activo, ya agrupadas. */
+  function mias_() {
+    var ss = abrirCuaderno_(), porUnidad = {}, sesiones = Planner.listarCurso_(ss);
+    sesiones.forEach(function (s) {
+      if (s.tipo === 'clase' && s.unidadId) (porUnidad[s.unidadId] || (porUnidad[s.unidadId] = [])).push(s);
+    });
+    return { ss: ss, unidades: Planner.listarUCurso_(ss), sesiones: sesiones, porUnidad: porUnidad };
+  }
+  function clave_(area, curso) { return String(area || '') + '||' + String(curso || ''); }
+
   /**
-   * Extrae la programación de un área/curso del cuaderno PROPIO: unidades de
-   * planificación + sus sesiones de clase (título, descripción, criterios,
-   * páginas, deberes), en orden. SIN asignaciones, fechas, grupos, alumnado ni
-   * notas: al centro nunca viaja nada de eso.
+   * Programación de un área/curso: unidades de planificación + sus sesiones de clase
+   * (título, descripción, criterios, páginas, deberes), en orden. SIN asignaciones,
+   * grupos, alumnado ni notas: al centro nunca viaja nada de eso.
    */
-  function contenidoArea_(ss, area, curso) {
-    var a = String(area || ''), c = String(curso || '');
-    var unidades = Planner.listarU_(ss).filter(function (u) {
-      return String(u.area || '') === a && String(u.curso || '') === c;
-    });
-    var porUnidad = {};
-    Planner.listar_(ss).forEach(function (s) {
-      if (s.tipo === 'clase' && s.unidadId) {
-        (porUnidad[s.unidadId] || (porUnidad[s.unidadId] = [])).push(s);
-      }
-    });
+  function contenidoArea_(d, area, curso) {
     return {
-      area: a, curso: c,
-      unidades: unidades.map(function (u) {
-        var ses = (porUnidad[u.unidadId] || []).sort(function (x, y) { return x.orden - y.orden; });
+      area: String(area || ''), curso: String(curso || ''),
+      unidades: d.unidades.filter(function (u) { return clave_(u.area, u.curso) === clave_(area, curso); }).map(function (u) {
+        var ses = (d.porUnidad[u.unidadId] || []).slice().sort(function (x, y) { return x.orden - y.orden; });
         return {
           nombre: u.nombre, orden: u.orden,
           sesiones: ses.map(function (s) {
@@ -1086,45 +1170,59 @@ var Centro = (function () {
       })
     };
   }
+  function parseContenido_(txt) {
+    try { return JSON.parse(txt || '{}') || {}; } catch (e) { return {}; }
+  }
 
-  /**
-   * Sesiones de TODAS las programaciones del centro con fecha en [desde, hasta]
-   * (aplanadas), para la vista semanal. Ligero: título + área/curso + autor.
-   */
-  function semana_(desde, hasta) {
-    var cId = activo_();
-    if (!cId) return [];
-    exigirMiembro_(cId); // la caché es compartida: no se sirve a quien ya no es miembro
-    var yo = yo_();
-    var ck = cId + ':' + desde + ':' + hasta; // el rango (día/semana/mes) forma la clave
-    // La caché es COMPARTIDA entre todo el centro: nunca guarda nada específico
-    // del usuario. Por eso almacena 'email' del autor (no el flag 'mia'), y 'mia'
-    // se calcula por-usuario al devolver, fuera de la caché.
-    var base = cacheGet_('sem', ck);
-    if (!base) {
-      var ss = abrir_(cId);
-      var nombres = {};
-      roster_(ss).forEach(function (m) { nombres[m.email] = m.nombre || m.email; });
-      base = [];
-      leerPublicaciones_(ss, true).forEach(function (p) {
-        var cont;
-        try { cont = JSON.parse(p.contenido || '{}') || {}; } catch (e) { cont = {}; }
-        (cont.unidades || []).forEach(function (u) {
-          (u.sesiones || []).forEach(function (s) {
-            var f = String(s.fecha || '');
-            if (f && f >= desde && f <= hasta) {
-              base.push({ fecha: f, titulo: s.titulo || '', area: p.area || '', curso: p.curso || '',
-                autor: nombres[p.email] || p.email, email: p.email, pubId: p.pubId });
-            }
-          });
+  /** Cuántas sesiones difieren entre dos contenidos (nuevas, cambiadas, movidas de fecha o quitadas). */
+  function sesionesDistintas_(antes, ahora) {
+    function cuenta(c) {
+      var m = {};
+      (c.unidades || []).forEach(function (u) {
+        (u.sesiones || []).forEach(function (s) {
+          // El orden interno no cuenta: cambia en cadena al insertar una sesión.
+          var k = JSON.stringify([u.nombre, s.titulo, s.descripcion, s.criterios, s.paginas, s.deberes, s.fecha]);
+          m[k] = (m[k] || 0) + 1;
         });
       });
-      cachePut_('sem', ck, base, 120);
+      return m;
     }
-    return base.map(function (r) {
-      return { fecha: r.fecha, titulo: r.titulo, area: r.area, curso: r.curso,
-        autor: r.autor, mia: r.email === yo, pubId: r.pubId };
+    function faltan(a, b) {
+      return Object.keys(a).reduce(function (t, k) { return t + Math.max(0, a[k] - (b[k] || 0)); }, 0);
+    }
+    var a = cuenta(antes), b = cuenta(ahora);
+    return Math.max(faltan(b, a), faltan(a, b));
+  }
+
+  /**
+   * Sesiones de todas las programaciones con fecha en [desde, hasta], para el calendario:
+   * [{ pubId, uds: [unidad], ses: [[fecha, índice de su unidad, título]] }] (sin repetir en
+   * cada sesión el área, el curso y el autor, que el cliente ya tiene en la vista).
+   */
+  function sesiones_(desde, hasta) {
+    var cId = activo_();
+    if (!cId) return [];
+    var progs = exigirMiembro_(cId).programaciones; // la caché es compartida: no se sirve a quien ya no es miembro
+    // En la clave: mi curso (de él depende vigente_) y lo publicado (al compartir algo, ya no vale).
+    var ult = progs.reduce(function (t, p) { return p.actualizado > t ? p.actualizado : t; }, '');
+    var ck = [cId, desde, hasta, Cursos.activo_(), progs.length, ult].join(':'), out = cacheGet_('sem', ck);
+    if (out) return out;
+    out = [];
+    leerPublicaciones_(abrir_(cId)).filter(vigente_).forEach(function (p) {
+      var uds = [], ses = [];
+      (parseContenido_(p.contenido).unidades || []).forEach(function (u) {
+        var i = -1;
+        (u.sesiones || []).forEach(function (s) {
+          var f = String(s.fecha || '');
+          if (!f || f < desde || f > hasta) return;
+          if (i < 0) i = uds.push(u.nombre || '') - 1;
+          ses.push([f, i, s.titulo || '']);
+        });
+      });
+      if (ses.length) out.push({ pubId: p.pubId, uds: uds, ses: ses });
     });
+    cachePut_('sem', ck, out, 120);
+    return out;
   }
 
   /** Fecha más temprana de las asignaciones de una sesión (o '' si no tiene). */
@@ -1136,24 +1234,26 @@ var Centro = (function () {
     return f;
   }
 
+  /** Mis áreas con unidades: { area, curso, nUnidades } y, si están compartidas, { publicado, cambiada, cambios }. */
   function publicables_() {
-    var ss = abrirCuaderno_();
-    var combos = {};
-    Planner.listarU_(ss).forEach(function (u) {
-      var k = String(u.area || '') + '||' + String(u.curso || '');
+    var d = mias_(), combos = {};
+    d.unidades.forEach(function (u) {
+      var k = clave_(u.area, u.curso);
       if (!combos[k]) combos[k] = { area: u.area || '', curso: u.curso || '', nUnidades: 0 };
       combos[k].nUnidades++;
     });
-    // Marca cuáles ya he publicado yo en el centro activo (para ofrecer «actualizar»).
     var cId = activo_();
     if (cId) {
-      try {
-        leerPublicaciones_(abrir_(cId)).forEach(function (p) {
-          if (p.email !== yo_()) return;
-          var k = String(p.area || '') + '||' + String(p.curso || '');
-          if (combos[k]) combos[k].publicado = p.actualizado;
-        });
-      } catch (e) { /* sin centro accesible: se ofrecen sin marca */ }
+      exigirMiembro_(cId);
+      var yo = yo_(), anio = Cursos.activo_();
+      leerPublicaciones_(abrir_(cId)).forEach(function (p) {
+        var c = combos[clave_(p.area, p.curso)], exacta = String(p.cursoAcademico || '') === anio;
+        if (!c || p.email !== yo || !vigente_(p) || (c.publicado && !exacta)) return;
+        var ahora = contenidoArea_(d, c.area, c.curso);
+        c.publicado = p.actualizado;
+        c.cambiada = p.contenido !== JSON.stringify(ahora);
+        c.cambios = c.cambiada ? sesionesDistintas_(parseContenido_(p.contenido), ahora) : 0;
+      });
     }
     return Object.keys(combos).map(function (k) { return combos[k]; })
       .sort(function (x, y) {
@@ -1162,81 +1262,68 @@ var Centro = (function () {
       });
   }
 
-  function publicar_(area, curso) {
+  /**
+   * Comparte (o actualiza) unas áreas y retira otras, y pone al día mis clases de los
+   * próximos días, con una sola apertura y un solo bloqueo. Sin `poner` ni `quitar`,
+   * actualiza todo lo que ya comparto (la actualización nocturna).
+   */
+  function compartir_(poner, quitar) {
     var cId = activo_();
     if (!cId) throw new Error('No tienes un centro activo.');
-    var contenido = contenidoArea_(abrirCuaderno_(), area, curso);
-    if (!contenido.unidades.length) {
-      throw new Error('No hay unidades de planificación en esa área y curso para publicar.');
-    }
-    var anioAcad = Cursos.activo_();
-    var titulo = String(area || 'Área') + (curso ? ' · ' + curso : '');
-    var contenidoJson = JSON.stringify(contenido);
-    // Diagnóstico: cuántas sesiones llevan fecha (para saber si el planner las
-    // tiene asignadas a un día). Se devuelve al cliente.
-    var conFecha = 0, totalSes = 0;
-    contenido.unidades.forEach(function (u) {
-      (u.sesiones || []).forEach(function (s) { totalSes++; if (s.fecha) conFecha++; });
+    var d = mias_(), yo = yo_(), anio = Cursos.activo_(), todo = !poner && !quitar;
+    var nuevas = (poner || []).map(function (c) {
+      var cont = contenidoArea_(d, c.area, c.curso);
+      if (!cont.unidades.length) throw new Error('No hay unidades de «' + c.area + '» en tu Planificador para compartir.');
+      return cont;
     });
+    var fuera = {};
+    (quitar || []).forEach(function (c) { fuera[clave_(c.area, c.curso)] = true; });
     return conLockCentro_(function () {
-      var ss = abrir_(cId);
-      var sh = ss.getSheetByName('_publicaciones');
-      var d = sh.getDataRange().getValues();
-      var fila = -1;
-      for (var i = 1; i < d.length; i++) {
-        if (d[i][1] === yo_() && String(d[i][2]) === String(area) &&
-            String(d[i][3] || '') === String(curso || '') && String(d[i][4] || '') === anioAcad) {
-          fila = i + 1; break;
-        }
+      var ss = abrir_(cId), sh = ss.getSheetByName('_publicaciones'), filas = sh.getDataRange().getValues();
+      if (!rolDe_(ss, yo)) throw new Error('No eres miembro activo de este centro.');
+      var mias = {}, otras = {}, borrar = [], cambio = false;
+      filas.forEach(function (f, i) {
+        // Las de otro curso mío de este mismo año también se ven como mías: se pueden retirar, y
+        // al compartir de nuevo la misma área se actualizan en vez de repetirse.
+        var exacta = String(f[4] || '') === anio;
+        if (!i || f[1] !== yo || !(exacta || vigente_({ cursoAcademico: f[4], actualizado: f[7] }))) return;
+        var k = clave_(textoNombreCelda_(f[2]), textoNombreCelda_(f[3]));
+        if (fuera[k]) borrar.push(i + 1);
+        else if (exacta) mias[k] = i + 1;
+        else otras[k] = i + 1;
+      });
+      nuevas.forEach(function (c) { var k = clave_(c.area, c.curso); if (!mias[k] && otras[k]) mias[k] = otras[k]; });
+      if (todo) {
+        nuevas = Object.keys(mias).map(function (k) { var f = filas[mias[k] - 1]; return contenidoArea_(d, textoNombreCelda_(f[2]), textoNombreCelda_(f[3])); })
+          .filter(function (c) { return c.unidades.length; }); // sin unidades ya: se deja lo último compartido
       }
-      // Ya publicada y con contenido IDÉNTICO: no se reescribe (ni sube versión,
-      // ni cambia "actualizado", ni invalida cachés). Evita gasto inútil en
-      // «Publicar todas» y en la sync nocturna con áreas que no han cambiado.
-      if (fila > 0 && contenidoDeFila_(d[fila - 1]) === contenidoJson) {
-        return { ok: true, sinCambios: true, pubId: idSeguro_(d[fila - 1][0]), conFecha: conFecha, totalSes: totalSes };
-      }
-      var version = fila > 0 ? (Number(d[fila - 1][8]) || 0) + 1 : 1;
-      var pubId = fila > 0 ? d[fila - 1][0] : Datos.nuevoId_('pub');
-      // El JSON puede superar el tope de 50 000 caracteres por celda: se parte en
-      // la celda 'contenido' (col 7) + columnas de continuación al final (col 10+).
-      var trozos = partirTexto_(contenidoJson, LIMITE_CELDA);
-      var valores = [pubId, yo_(), area, curso || '', anioAcad, titulo,
-        trozos[0] || '', new Date().toISOString(), version];
-      for (var t = 1; t < trozos.length; t++) valores.push(trozos[t]);
-      if (fila > 0) {
-        // Si la versión anterior ocupaba más columnas (contenido más largo), hay
-        // que sobrescribir también las sobrantes para no dejar trozos viejos.
-        var ancho = Math.max(valores.length, d[fila - 1].length);
-        while (valores.length < ancho) valores.push('');
-        sh.getRange(fila, 1, 1, ancho).setValues([sinFormulas_(valores)]);
-      } else {
-        sh.appendRow(sinFormulas_(valores));
-      }
-      subirRev_(ss);
-      pubId = idSeguro_(pubId); // el mismo que dan los listados y usa la clave de la caché
-      cacheRemove_('pub', cId + ':' + pubId); // el contenido cambió
-      return { ok: true, pubId: pubId, version: version, conFecha: conFecha, totalSes: totalSes };
-    }, 'La publicación');
+      nuevas.forEach(function (c) {
+        var k = clave_(c.area, c.curso), fila = mias[k] || 0, vieja = fila ? filas[fila - 1] : null, json = JSON.stringify(c);
+        mias[k] = fila || true;
+        if (vieja && String(vieja[4]) === anio && contenidoDeFila_(vieja) === json) return; // idéntica: ni se reescribe ni cambia de fecha
+        // El JSON puede superar el tope de 50 000 caracteres por celda: se parte en
+        // la celda 'contenido' (col 7) + columnas de continuación al final (col 10+).
+        var trozos = partirTexto_(json, LIMITE_CELDA);
+        var v = [vieja ? vieja[0] : Datos.nuevoId_('pub'), yo, c.area, c.curso, anio, (c.area || 'Área') + (c.curso ? ' · ' + c.curso : ''),
+          trozos[0], new Date().toISOString(), vieja ? (Number(vieja[8]) || 0) + 1 : 1].concat(trozos.slice(1));
+        while (vieja && v.length < vieja.length) v.push(''); // si antes ocupaba más columnas, no deja trozos viejos
+        escribirFila_(sh, fila || sh.getLastRow() + 1, v);
+        cambio = true;
+      });
+      borrar.sort(function (a, b) { return b - a; }).forEach(function (n) {
+        sh.deleteRow(n);
+        cambio = true;
+      });
+      if (publicarAgenda_(ss, Object.keys(mias).length ? agendaProxima_(d, mias, 14) : []) || cambio) subirRev_(ss);
+      return { ok: true };
+    }, 'El centro');
   }
 
-  function despublicar_(area, curso) {
-    var cId = activo_();
-    if (!cId) throw new Error('No tienes un centro activo.');
-    var anioAcad = Cursos.activo_();
-    return conLockCentro_(function () {
-      var ss = abrir_(cId);
-      var sh = ss.getSheetByName('_publicaciones');
-      var d = sh.getDataRange().getValues();
-      for (var i = d.length - 1; i >= 1; i--) {
-        if (d[i][1] === yo_() && String(d[i][2]) === String(area) &&
-            String(d[i][3] || '') === String(curso || '') && String(d[i][4] || '') === anioAcad) {
-          cacheRemove_('pub', cId + ':' + idSeguro_(d[i][0]));
-          sh.deleteRow(i + 1);
-        }
-      }
-      subirRev_(ss);
-      return { ok: true };
-    }, 'La publicación');
+  /** Escribe una fila como TEXTO (Sheets haría una fecha de «3-4» o de «10:30»), ampliando la hoja si hace falta. */
+  function escribirFila_(sh, fila, v) {
+    if (v.length > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), v.length - sh.getMaxColumns());
+    if (fila > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), fila - sh.getMaxRows());
+    sh.getRange(fila, 1, 1, v.length).setNumberFormat('@').setValues([sinFormulas_(v)]);
   }
 
   function programacion_(pubId) {
@@ -1247,188 +1334,150 @@ var Centro = (function () {
     // cacheado a un ex-miembro o de otro centro por un id manipulado.
     var meta = exigirMiembro_(cId).programaciones.filter(function (x) { return x.pubId === pubId; })[0];
     if (!meta) throw new Error('Esa programación ya no está publicada.');
-    var cached = cacheGet_('pub', cId + ':' + pubId);
+    // La fecha va en la clave: al republicar es otra, y una lectura rezagada no puede dejar aquí lo viejo.
+    var clave = function (p) { return cId + ':' + pubId + ':' + p.actualizado; }, cached = cacheGet_('pub', clave(meta));
     if (cached) return cached;
     var ss = abrir_(cId);
-    var p = leerPublicaciones_(ss, true).filter(function (x) { return x.pubId === pubId; })[0];
+    var p = leerPublicaciones_(ss).filter(function (x) { return x.pubId === pubId; })[0];
     if (!p) throw new Error('Esa programación ya no está publicada.');
     var nombres = {};
     roster_(ss).forEach(function (m) { nombres[m.email] = m.nombre || m.email; });
-    var contenido = {};
-    try { contenido = JSON.parse(p.contenido || '{}') || {}; } catch (e) {}
     var result = {
       pubId: p.pubId, autor: nombres[p.email] || p.email,
-      titulo: p.titulo, area: p.area, curso: p.curso, cursoAcademico: p.cursoAcademico,
-      actualizado: p.actualizado, contenido: contenido
+      titulo: p.titulo, area: p.area, curso: p.curso,
+      actualizado: p.actualizado, contenido: parseContenido_(p.contenido)
     };
-    cachePut_('pub', cId + ':' + pubId, result, 21600); // contenido: TTL largo; se borra al republicar
+    cachePut_('pub', clave(p), result, 21600);
     return result;
   }
 
-  // ---- publicar todo + sincronización nocturna automática ----
-
-  function publicarTodo_() {
-    if (!activo_()) throw new Error('No tienes un centro activo.');
-    var lista = publicables_();
-    var n = 0;
-    lista.forEach(function (c) {
-      try { publicar_(c.area, c.curso); n++; }
-      catch (e) { Logger.log('publicarTodo_: ' + c.area + '/' + c.curso + ': ' + e); }
-    });
-    // Además de las programaciones, comparte la agenda próxima (para el tablón
-    // de ausencias). Nunca hace fallar la publicación principal.
-    try { publicarAgenda_(14); } catch (e) { Logger.log('publicarTodo_ agenda: ' + e); }
-    return { publicadas: n };
-  }
-
-  // ---- agenda diaria (horario + sesión de cada día) y ausencias ----
+  // ---- agenda (horario + sesión de cada día) y ausencias ----
 
   function hoyIso_() {
     return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   }
 
   /**
-   * Agenda de los próximos `dias` días desde el cuaderno propio. Combina dos
-   * fuentes para no depender del horario:
-   *   1) Clases con horario ese día → salen con su hora (y su sesión si la hay).
-   *   2) Sesiones ASIGNADAS a esa fecha aunque la clase no tenga horario ese día
-   *      → salen igual, sin hora (van al final). Así, quien tiene la
-   *      programación hecha pero sin horario dispuesto también aparece.
-   * SIN alumnado ni notas: solo hora, nombre de la clase y título/páginas/deberes.
+   * Mis clases de los próximos `dias` días. Combina dos fuentes para no depender del
+   * horario:
+   *   1) Tramos del horario de ese día → con su hora (y su sesión si la hay).
+   *   2) Sesiones ASIGNADAS a esa fecha sin tramo libre → sin hora (van al final).
+   * De la sesión solo viaja lo de áreas que comparto (`mias`: claves de clave_); de las
+   * demás sale la clase, no lo previsto. SIN alumnado ni notas.
    */
-  function agendaProxima_(ss, dias) {
-    var activoCurso = Cursos.activo_();
-    var evals = Evaluaciones.listar_(ss).filter(function (ev) {
+  function agendaProxima_(d, mias, dias) {
+    var activoCurso = Cursos.activo_(), yo = yo_(), ahora = new Date().toISOString();
+    var evals = Evaluaciones.listar_(d.ss).filter(function (ev) {
       return !ev.archivado && !ev.grupoArchivado && ev.cursoAcademico === activoCurso;
     });
-    var evById = {};
-    evals.forEach(function (ev) { evById[ev.evalId] = ev; });
-    var porClaseFecha = {};
-    Planner.listar_(ss).forEach(function (s) {
+    var unidades = {}, porDia = {};
+    d.unidades.forEach(function (u) { unidades[u.unidadId] = u; });
+    d.sesiones.forEach(function (s) {
       if (s.tipo && s.tipo !== 'clase') return;
       (s.asignaciones || []).forEach(function (a) {
-        if (a.evalId && a.fecha) porClaseFecha[a.evalId + '|' + a.fecha] = s;
+        if (!a.evalId || !a.fecha) return;
+        var k = a.evalId + '|' + a.fecha;
+        (porDia[k] || (porDia[k] = [])).push(s);
       });
     });
-    var out = [];
-    var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-    var tz = Session.getScriptTimeZone();
-    for (var d = 0; d < dias; d++) {
-      var f = new Date(hoy.getTime() + d * 86400000);
-      var iso = Utilities.formatDate(f, tz, 'yyyy-MM-dd');
-      var dow = (f.getDay() + 6) % 7; // 0 = lunes (como el horario)
-      var entradas = {}; // evalId -> { hora, sesion }
-      // 1) clases con horario ese día
+    function compartida(s, ev) {
+      var u = unidades[s.unidadId] || ev;
+      return !!mias[clave_(u.area, u.curso)];
+    }
+    var cal = Calendario.obtener_(d.ss, activoCurso), festivos = Planner.festivosSet_(d.ss, activoCurso, d.sesiones);
+    var out = [], hoy = hoyIso_().split('-');
+    for (var n = 0; n < dias; n++) {
+      var f = new Date(Date.UTC(+hoy[0], hoy[1] - 1, +hoy[2] + n)), iso = f.toISOString().slice(0, 10), dow = (f.getUTCDay() + 6) % 7;
+      var lectivo = !festivos[iso] && !(cal.inicio && iso < cal.inicio) && !(cal.fin && iso > cal.fin);
       evals.forEach(function (ev) {
-        (ev.horario || []).forEach(function (h) {
-          if (Number(h.dia) === dow && entradas[ev.evalId] === undefined) {
-            entradas[ev.evalId] = { hora: String(h.hora || ''), sesion: porClaseFecha[ev.evalId + '|' + iso] || null };
+        var ses = (porDia[ev.evalId + '|' + iso] || []).slice().sort(function (x, y) { return x.orden - y.orden; });
+        var tramos = lectivo ? (ev.horario || []).filter(function (h) { return Number(h.dia) === dow; }) : [];
+        for (var i = 0; i < Math.max(tramos.length, ses.length); i++) {
+          var h = tramos[i] || {}, s = ses[i] && compartida(ses[i], ev) ? ses[i] : null, u = (s && unidades[s.unidadId]) || {};
+          var o = { fin: h.fin || '', area: u.area || ev.area || '', curso: u.curso || ev.curso || '', grupo: ev.claseNombre || '' };
+          if (s) {
+            o.titulo = s.titulo || ''; o.unidad = u.nombre || '';
+            o.paginas = s.paginas || ''; o.deberes = s.deberes || '';
+            o.descripcion = Planner.textoPlano_(s.descripcion).slice(0, 800);
           }
-        });
-      });
-      // 2) sesiones asignadas a esa fecha aunque la clase no tenga horario ese día
-      Object.keys(porClaseFecha).forEach(function (k) {
-        var sep = k.lastIndexOf('|');
-        if (k.slice(sep + 1) !== iso) return;
-        var evalId = k.slice(0, sep);
-        if (evById[evalId] && entradas[evalId] === undefined) {
-          entradas[evalId] = { hora: '', sesion: porClaseFecha[k] };
+          out.push([yo, iso, h.hora || '', String(ev.nombre || ev.area || ''), JSON.stringify(o), ahora]);
         }
-      });
-      Object.keys(entradas).forEach(function (evalId) {
-        var e = entradas[evalId], ev = evById[evalId] || {}, s = e.sesion;
-        out.push([yo_(), iso, e.hora, String(ev.nombre || ev.area || ''),
-          s ? JSON.stringify({ titulo: s.titulo || '', paginas: s.paginas || '', deberes: s.deberes || '' }) : '',
-          new Date().toISOString()]);
       });
     }
     return out;
   }
 
-  function publicarAgenda_(dias) {
+  /** Celda de hora como «HH:MM» (Sheets convierte «09:00» en una hora si la columna no es de texto). */
+  function horaCelda_(ss, v) {
+    return v instanceof Date ? Utilities.formatDate(v, ss.getSpreadsheetTimeZone(), 'HH:mm') : String(v || '');
+  }
+
+  /** Sustituye mis filas de la agenda (y quita las de días pasados). Devuelve si ha escrito algo. */
+  function publicarAgenda_(ss, filas) {
+    var sh = ss.getSheetByName('_agenda'), hoy = hoyIso_(), yo = yo_(), n = CENTRO_ESQUEMA._agenda.length;
+    var antes = sh.getDataRange().getValues().slice(1).filter(function (r) { return r[0]; });
+    var limpias = antes.map(function (r) {
+      return [String(r[0]), fechaCelda_(r[1]), horaCelda_(ss, r[2]), textoNombreCelda_(r[3]), String(r[4] || ''), String(r[5] || '')];
+    }).filter(function (r) { return r[1] >= hoy; });
+    var firma = function (l) { return JSON.stringify(l.map(function (r) { return r.slice(1, 5); })); };
+    if (limpias.length === antes.length && firma(limpias.filter(function (r) { return r[0] === yo; })) === firma(filas)) return false;
+    var todas = limpias.filter(function (r) { return r[0] !== yo; }).concat(filas), ultima = sh.getLastRow();
+    // Primero se escribe y después se vacía lo que sobre: si falla a medias, no se pierde la de nadie.
+    var falta = todas.length + 1 - sh.getMaxRows();
+    if (falta > 0) sh.insertRowsAfter(sh.getMaxRows(), falta);
+    if (todas.length) sh.getRange(2, 1, todas.length, n).setNumberFormat('@').setValues(todas.map(sinFormulas_));
+    if (ultima > todas.length + 1) sh.getRange(todas.length + 2, 1, ultima - todas.length - 1, n).clearContent();
+    return true;
+  }
+
+  /** Clases de un día (de todos o de un docente), por hora; las que no tienen hora, al final. */
+  function leerAgenda_(ss, fecha, email) {
+    var out = [];
+    ss.getSheetByName('_agenda').getDataRange().getValues().forEach(function (r, i) {
+      if (!i || !r[0] || (email && r[0] !== email) || fechaCelda_(r[1]) !== fecha) return;
+      var s = parseContenido_(String(r[4] || ''));
+      out.push({ email: String(r[0]), hora: horaCelda_(ss, r[2]), fin: s.fin || '', clase: textoNombreCelda_(r[3]),
+        area: s.area || '', curso: s.curso || '', grupo: s.grupo || '', titulo: s.titulo || '', unidad: s.unidad || '',
+        paginas: s.paginas || '', deberes: s.deberes || '', descripcion: s.descripcion || '' });
+    });
+    return out.sort(function (a, b) { var x = a.hora || '99', y = b.hora || '99'; return x < y ? -1 : x > y ? 1 : 0; });
+  }
+
+  function guardarAusencias_(poner, quitar) {
     var cId = activo_();
-    if (!cId) return;
-    var filas = agendaProxima_(abrirCuaderno_(), dias || 14);
+    if (!cId) throw new Error('No tienes un centro activo.');
     conLockCentro_(function () {
-      var ss = abrir_(cId);
-      var sh = ss.getSheetByName('_agenda');
-      var all = sh.getDataRange().getValues();
-      var header = all[0];
-      var otras = all.slice(1).filter(function (r) { return r[0] && r[0] !== yo_(); });
-      var nuevas = otras.concat(filas);
-      sh.clearContents();
-      sh.getRange(1, 1, 1, header.length).setValues([header]);
-      if (nuevas.length) sh.getRange(2, 1, nuevas.length, header.length).setValues(nuevas.map(sinFormulas_));
-      subirRev_(ss);
-    }, 'La agenda');
-  }
-
-  function puedeMarcar_(ss) {
-    var r = rolDe_(ss, yo_());
-    return r === 'admin' || r === 'jefatura';
-  }
-
-  function marcarAusencia_(email, fecha, motivo) {
-    var cId = activo_();
-    if (!cId) throw new Error('No tienes un centro activo.');
-    var f = fecha || hoyIso_();
-    return conLockCentro_(function () {
-      var ss = abrir_(cId);
-      if (!puedeMarcar_(ss)) throw new Error('Solo administración o jefatura puede marcar ausencias.');
-      var sh = ss.getSheetByName('_ausencias');
-      var d = sh.getDataRange().getValues();
-      for (var i = 1; i < d.length; i++) {
-        if (fechaCelda_(d[i][0]) === f && d[i][1] === email) return { ok: true }; // ya marcada
-      }
-      sh.appendRow(sinFormulas_([f, email, String(motivo || ''), yo_(), new Date().toISOString()]));
-      subirRev_(ss);
-      return { ok: true };
-    }, 'Las ausencias');
-  }
-
-  function quitarAusencia_(email, fecha) {
-    var cId = activo_();
-    if (!cId) throw new Error('No tienes un centro activo.');
-    var f = fecha || hoyIso_();
-    return conLockCentro_(function () {
-      var ss = abrir_(cId);
-      if (!puedeMarcar_(ss)) throw new Error('Solo administración o jefatura puede marcar ausencias.');
-      var sh = ss.getSheetByName('_ausencias');
-      var d = sh.getDataRange().getValues();
+      var ss = abrir_(cId), miembros = roster_(ss), rol = rolEn_({ roster: miembros }, yo_()), hoy = hoyIso_();
+      if (rol !== 'admin' && rol !== 'jefatura') throw new Error('Solo administración o jefatura puede marcar ausencias.');
+      var motivos = {}, sh = ss.getSheetByName('_ausencias'), d = sh.getDataRange().getValues();
+      poner.forEach(function (x) {
+        if (miembros.some(function (m) { return m.email === x.email; })) motivos[x.email] = String(x.motivo || '').trim().slice(0, 100);
+      });
       for (var i = d.length - 1; i >= 1; i--) {
-        if (fechaCelda_(d[i][0]) === f && d[i][1] === email) sh.deleteRow(i + 1);
+        if (fechaCelda_(d[i][0]) !== hoy) continue;
+        var email = d[i][1];
+        if (motivos[email] != null) { // ya estaba: solo cambia el motivo
+          if (textoNombreCelda_(d[i][2]) !== motivos[email]) escribirFila_(sh, i + 1, [hoy, email, motivos[email], yo_(), new Date().toISOString()]);
+          delete motivos[email];
+        } else if (quitar.indexOf(email) >= 0) sh.deleteRow(i + 1);
       }
+      Object.keys(motivos).forEach(function (email) {
+        escribirFila_(sh, sh.getLastRow() + 1, [hoy, email, motivos[email], yo_(), new Date().toISOString()]);
+      });
       subirRev_(ss);
-      return { ok: true };
     }, 'Las ausencias');
   }
 
-  function agendaDia_(email, fecha) {
+  function agendaDia_(email) {
     var cId = activo_();
     if (!cId) return [];
-    exigirMiembro_(cId); // ídem: caché compartida
-    var f = fecha || hoyIso_();
-    var ckey = cId + ':' + email + ':' + f;
-    var cached = cacheGet_('ag', ckey);
-    if (cached) return cached;
-    var ss = abrir_(cId);
-    var d = ss.getSheetByName('_agenda').getDataRange().getValues();
-    var out = [];
-    for (var i = 1; i < d.length; i++) {
-      if (d[i][0] === email && fechaCelda_(d[i][1]) === f) {
-        var ses = null;
-        try { ses = d[i][4] ? JSON.parse(d[i][4]) : null; } catch (e) {}
-        out.push({ hora: d[i][2] || '', clase: d[i][3] || '', sesion: ses });
-      }
+    // Caché compartida: no se sirve a quien ya no es miembro, ni lo de quien ya no lo es.
+    if (!rolEn_(exigirMiembro_(cId), email)) return [];
+    var hoy = hoyIso_(), ck = cId + ':' + email + ':' + hoy, out = cacheGet_('ag', ck);
+    if (!out) {
+      out = leerAgenda_(abrir_(cId), hoy, email);
+      cachePut_('ag', ck, out, 90); // TTL corto (cambia poco)
     }
-    // Por hora; las sesiones sin hora (clase sin horario) van al final.
-    out.sort(function (a, b) {
-      var ha = a.hora || '', hb = b.hora || '';
-      if (!ha && hb) return 1;
-      if (ha && !hb) return -1;
-      return ha < hb ? -1 : ha > hb ? 1 : 0;
-    });
-    cachePut_('ag', ckey, out, 90); // agenda del día: TTL corto (cambia poco)
     return out;
   }
 
@@ -1461,7 +1510,7 @@ var Centro = (function () {
       if (propUsuario_('centroAutoSync') !== '1') return;
       if (!activo_()) return;               // este curso no tiene centro enlazado
       if (fueraDeCurso_()) return;          // el curso ya terminó (o aún no empieza)
-      publicarTodo_();
+      compartir_();                         // solo lo que ya comparte
     } catch (e) { Logger.log('syncNocturno_: ' + e); }
   }
 
@@ -1490,11 +1539,10 @@ var Centro = (function () {
     revision_: revision_, confirmar_: confirmar_, confirmarAdmin_: confirmarAdmin_,
     invitar_: invitar_, cambiarRol_: cambiarRol_, traspasarAdmin_: traspasarAdmin_,
     eliminar_: eliminar_, reenviar_: reenviar_,
-    publicables_: publicables_, publicar_: publicar_, despublicar_: despublicar_,
-    programacion_: programacion_, semana_: semana_,
-    publicarTodo_: publicarTodo_, autoSyncEstado_: autoSyncEstado_,
+    puesto_: puesto_, recordar_: recordar_,
+    publicables_: publicables_, compartir_: compartir_,
+    programacion_: programacion_, sesiones_: sesiones_, autoSyncEstado_: autoSyncEstado_,
     autoSyncActivar_: autoSyncActivar_, syncNocturno_: syncNocturno_,
-    marcarAusencia_: marcarAusencia_,
-    quitarAusencia_: quitarAusencia_, agendaDia_: agendaDia_
+    guardarAusencias_: guardarAusencias_, agendaDia_: agendaDia_
   };
 })();

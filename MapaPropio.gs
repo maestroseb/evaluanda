@@ -6,8 +6,8 @@
  * Pestaña _mapaPropio del cuaderno: mismas columnas conceptuales que el mapa
  * central (curso | area | competencia | codigo | texto) más dos pesos
  * opcionales. En FP: area = módulo profesional, competencia = RA.
- * Los pesos se GUARDAN desde ya, aunque el motor de notas aún no los aplique
- * (llegarán con la fase de cálculo ponderado).
+ * Los pesos los aplica el Resumen (Resumen.agregadoPonderado_); vacíos, todo
+ * cuenta igual.
  *
  * Las filas propias se FUSIONAN con el mapa central al listar áreas y
  * criterios: para el resto de la app son criterios normales.
@@ -39,86 +39,188 @@ var MapaPropio = (function () {
       });
   }
 
-  /** Resumen por bloque curso+área: nº de RA y de criterios. */
-  function resumen_(ss) {
-    var bloques = {};
-    filas_(ss).forEach(function (f) {
-      var k = f.curso + '||' + f.area;
-      var b = bloques[k] || (bloques[k] = { curso: f.curso, area: f.area, ras: {}, criterios: 0 });
-      if (f.competencia) b.ras[f.competencia] = 1;
-      b.criterios++;
+  /** Filas (formato de filas_) agrupadas: [{curso, area, ras: [{ra, raTexto, peso, criterios: [{codigo, texto, peso}]}]}]. */
+  function agrupar_(filas) {
+    var bloques = {}, orden = [];
+    filas.forEach(function (f) {
+      var k = f.curso + '||' + f.area, b = bloques[k];
+      if (!b) { b = bloques[k] = { ras: {}, dato: { curso: f.curso, area: f.area, ras: [] } }; orden.push(b.dato); }
+      var kr = 'ra:' + f.competencia, g = b.ras[kr];
+      if (!g) { g = b.ras[kr] = { ra: f.competencia, raTexto: '', peso: '', criterios: [] }; b.dato.ras.push(g); }
+      if (g.peso === '') g.peso = f.pesoRA;
+      if (!g.raTexto) g.raTexto = f.raTexto;
+      g.criterios.push({ codigo: f.codigo, texto: f.texto, peso: f.pesoCriterio });
     });
-    return Object.keys(bloques).sort().map(function (k) {
-      var b = bloques[k];
-      return { curso: b.curso, area: b.area, numRA: Object.keys(b.ras).length, numCriterios: b.criterios };
-    });
+    return orden;
   }
+  /** Lo mismo, desde las filas de la hoja (sin cabecera). */
+  function agruparHoja_(datos) { return agrupar_(filas_(null, [[]].concat(datos))); }
 
   /**
-   * Importa filas pegadas desde una hoja de cálculo (separadas por tabulador;
-   * también acepta ';'). Columnas esperadas, con o sin fila de cabecera:
-   *   curso | área | RA/competencia | peso RA | código | texto | peso criterio
-   * Reemplaza los bloques curso+área que vengan en el texto (reimportar no
-   * duplica) y conserva el resto.
+   * Criterios propios ya puestos en alguna actividad (o carpeta con nota), por clase: {evalId: [código]}.
+   * Por clase, y no en una lista única, porque los códigos se repiten entre
+   * módulos («RA1.a» existe en todos).
    */
+  function usados_(ss, propias) {
+    if (!propias.length) return {};
+    var son = {}, clase = {}, vistos = {}, out = {};
+    var apuntar = function (ev, codigos) {
+      codigos.forEach(function (c) {
+        if (son[c] !== true || vistos[ev + '|' + c]) return;
+        vistos[ev + '|' + c] = true;
+        (out[ev] || (out[ev] = [])).push(c);
+      });
+    };
+    propias.forEach(function (f) { son[f.codigo] = true; });
+    ss.getSheetByName(HOJAS.UNIDADES).getDataRange().getValues().slice(1).forEach(function (u) {
+      clase[u[0]] = u[1];
+      if (u[4]) Unidades.carpetasNorm_(u[4]).forEach(function (c) { apuntar(u[1], c.criterios); }); // carpetas-instrumento
+    });
+    ss.getSheetByName(HOJAS.ACTIVIDADES).getDataRange().getValues().slice(1).forEach(function (a) {
+      if (clase[a[1]]) apuntar(clase[a[1]], Actividades.parseCodigos_(a[3]));
+    });
+    return out;
+  }
+
+  /** Todo lo que enseña el módulo «Criterios propios», en una llamada. */
+  function listar_(ss) {
+    var propias = filas_(ss);
+    return { bloques: agrupar_(propias), usados: usados_(ss, propias) };
+  }
+
   /**
    * Ordena las columnas pegadas a [curso, área, RA, pesoRA, código, texto,
-   * pesoCriterio] según cuántas haya, para que valga tanto FP como criterios
-   * «estilo Primaria» (sin RA ni pesos):
-   *   7+ → completo (FP);  5-6 → curso|área|RA|código|texto;  ≤4 → curso|área|código|texto.
+   * pesoCriterio, raTexto] según cuántas haya, para que valga tanto FP como
+   * criterios «estilo Primaria» (sin RA ni pesos):
+   *   7+ → completo (la 8ª, el texto del RA, la pone «Copiar como tabla»);
+   *   6  → completo sin el peso del criterio (si la 4ª es un peso y la 6ª, un texto);
+   *   5-6 → curso|área|RA|código|texto|peso del criterio;  ≤4 → curso|área|código|texto.
    */
   function mapear_(c) {
-    if (c.length >= 7) return [c[0], c[1], c[2], c[3], c[4], c[5], c[6]];
-    if (c.length >= 5) return [c[0], c[1], c[2], '', c[3], c[4], ''];
-    return [c[0], c[1], '', '', c[2], c[3], ''];
+    if (c.length >= 7) return [c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7] || ''];
+    if (c.length === 6 && c[5] && numPeso_(c[5]) === '' && esPeso_(c[3])) return [c[0], c[1], c[2], c[3], c[4], c[5], '', ''];
+    if (c.length >= 5) return [c[0], c[1], c[2], '', c[3], c[4], c[5] || '', ''];
+    return [c[0], c[1], '', '', c[2] || '', c[3] || '', '', ''];
   }
 
-  function importar_(ss, texto) {
-    var filasNuevas = [], descartadas = [];
+  /** ¿Esta celda es la de un peso? (vacía o un número) */
+  function esPeso_(v) { return !v || numPeso_(v) !== ''; }
+
+  /**
+   * Interpreta filas pegadas desde una hoja de cálculo (separadas por tabulador;
+   * también ';'), con o sin fila de cabecera. Devuelve {filas, descartadas}: las
+   * filas canónicas y, por cada línea que no vale, el motivo.
+   */
+  function parsearTexto_(texto) {
+    var lineas = [], cuantas = {}, filas = [], descartadas = [];
     String(texto || '').split(/\r?\n/).forEach(function (linea, i) {
-      if (!linea.trim()) return;
-      var c = linea.split(linea.indexOf('\t') >= 0 ? '\t' : ';').map(function (x) { return String(x).trim(); });
-      // Cabecera: la saltamos si huele a nombres de columna.
-      if (i === 0 && /curso/i.test(c[0] || '') && /c(ó|o)digo/i.test(linea)) return;
-      var r = mapear_(c); // [curso, área, RA, pesoRA, código, texto, pesoCriterio]
-      if (!r[0] || !r[4] || !r[5]) {
-        descartadas.push('Línea ' + (i + 1) + ': faltan curso, código o texto.');
-        return;
-      }
-      var pRA = r[3] === '' ? '' : Number(String(r[3]).replace(',', '.'));
-      var pCr = r[6] === '' || r[6] == null ? '' : Number(String(r[6]).replace(',', '.'));
-      if (pRA !== '' && isNaN(pRA)) { descartadas.push('Línea ' + (i + 1) + ': peso de RA no numérico.'); return; }
-      if (pCr !== '' && isNaN(pCr)) { descartadas.push('Línea ' + (i + 1) + ': peso de criterio no numérico.'); return; }
-      filasNuevas.push([r[0], r[1] || '', r[2] || '', pRA, r[4], r[5], pCr, '']);
+      if (!linea.trim() || /^\s*```/.test(linea)) return; // las comillas del bloque de código de una IA
+      var c = linea.split(linea.indexOf('\t') >= 0 ? '\t' : ';').map(function (x) { return x.trim(); });
+      cuantas[c.length] = (cuantas[c.length] || 0) + 1;
+      lineas.push({ n: i + 1, c: c });
     });
-    var res = guardarFilas_(ss, filasNuevas);
-    res.descartadas = descartadas;
-    return res;
+    // Columnas de la tabla = las de la mayoría de las filas. Una fila a medias (corta
+    // y con un peso donde iría el código o el texto) se rellena con vacíos, en vez de
+    // leerse como si fuera de otro formato; una corta pero completa vale tal cual.
+    var cols = Number(Object.keys(cuantas).sort(function (a, b) { return cuantas[b] - cuantas[a] || b - a; })[0]) || 0;
+    lineas.forEach(function (l, i) {
+      var c = l.c;
+      if (i === 0 && /curso/i.test(c[0]) && /c(ó|o)digo/i.test(c.join(' '))) return; // cabecera
+      if (c.length < cols && esPeso_(c[3])) while (c.length < cols) c.push('');
+      var r = mapear_(c), falta = [[0, 'el curso'], [1, 'el módulo o área'], [4, 'el código'], [5, 'el texto']]
+        .filter(function (x) { return !r[x[0]]; }).map(function (x) { return x[1]; });
+      var pRA = numPeso_(r[3]), pCr = numPeso_(r[6]);
+      var mal = falta.length ? 'falta ' + falta.join(' y ')
+        : r[3] !== '' && pRA === '' ? 'el peso del RA no es un número'
+        : r[6] !== '' && pCr === '' ? 'el peso del criterio no es un número' : '';
+      if (mal) descartadas.push('Línea ' + l.n + ': no se añade, ' + mal + '.');
+      else filas.push([r[0], r[1], r[2], pRA, r[4], r[5], pCr, r[7]]);
+    });
+    return { filas: filas, descartadas: descartadas };
+  }
+
+  /** Por qué no se pueden guardar unas filas canónicas ('' = sí): ninguna, o códigos repetidos en un bloque. */
+  function errorFilas_(filas) {
+    if (!filas.length) return 'No se encontró ninguna fila válida.';
+    var vistos = {};
+    for (var j = 0; j < filas.length; j++) {
+      var k = filas[j][0] + '||' + filas[j][1] + '||' + filas[j][4];
+      if (vistos[k]) return 'Código repetido: ' + filas[j][4] + ' (en ' + filas[j][1] + ').';
+      vistos[k] = 1;
+    }
+    return '';
   }
 
   /**
-   * Escribe filas canónicas [curso, área, RA, pesoRA, código, texto, pesoCriterio]:
-   * reemplaza por completo cada bloque curso+área que aparezca (reimportar no
-   * duplica) y conserva el resto. Guardado compartido por el pegado y por Séneca.
+   * Lee lo que se quiere añadir: d = {texto} (pegado) o {criterios, pesosRA,
+   * pesosCE} (los CSV de Séneca) → {ok, error, filas, descartadas}.
+   */
+  function leer_(d) {
+    d = d || {};
+    var r = d.criterios ? parsearSeneca_(d.criterios, d.pesosRA, d.pesosCE) : parsearTexto_(d.texto);
+    var error = r.error || errorFilas_(r.filas);
+    return { ok: !error, error: error, filas: r.filas || [], descartadas: r.descartadas || [] };
+  }
+  /** Vista previa: los módulos que saldrían y las líneas que no valen. No guarda nada. */
+  function revisar_(d) {
+    var r = leer_(d);
+    return { ok: r.ok, error: r.error, bloques: r.ok ? agruparHoja_(r.filas) : [], descartadas: r.descartadas };
+  }
+  function importar_(ss, d) {
+    var r = leer_(d);
+    return r.ok ? guardarFilas_(ss, r.filas) : { ok: false, error: r.error };
+  }
+  /** Devuelve a su sitio un bloque recién eliminado (con la forma de agrupar_). */
+  function reponer_(ss, b) {
+    var filas = [], t = function (v) { return String(v == null ? '' : v); };
+    ((b && b.ras) || []).forEach(function (g) {
+      (g.criterios || []).forEach(function (c) {
+        filas.push([t(b.curso), t(b.area), t(g.ra), numPeso_(g.peso), t(c.codigo), t(c.texto), numPeso_(c.peso), t(g.raTexto)]);
+      });
+    });
+    // Sin mirar repetidos: vuelve tal como estaba.
+    if (!filas.length) throw new Error('No hay nada que recuperar.');
+    return guardarFilas_(ss, filas);
+  }
+
+  /**
+   * Deja la hoja con estas filas: primero escribe y después limpia lo que sobra (un
+   * corte a medias no la vacía). El peso y el texto de un RA van en TODAS sus filas:
+   * el Resumen toma el peso de los criterios que ya tienen nota.
+   */
+  function escribir_(sh, filas) {
+    var ras = {}, antes = sh.getLastRow() - 1;
+    var cada = function (fn) {
+      filas.forEach(function (f) { if (f[2] !== '') fn(f, 'ra:' + [f[0], f[1], f[2]].map(function (x) { return String(x).trim(); }).join('||')); });
+    };
+    cada(function (f, k) {
+      var g = ras[k] || (ras[k] = { peso: '', texto: '' });
+      if (g.peso === '') g.peso = f[3];
+      if (g.texto === '') g.texto = f[7];
+    });
+    cada(function (f, k) {
+      if (f[3] === '') f[3] = ras[k].peso;
+      if (f[7] === '') f[7] = ras[k].texto;
+    });
+    if (filas.length) sh.getRange(2, 1, filas.length, 8).setValues(filas.map(sinFormulas_));
+    if (antes > filas.length) sh.getRange(2 + filas.length, 1, antes - filas.length, 8).clearContent();
+  }
+
+  /**
+   * Escribe filas canónicas (ya comprobadas con errorFilas_): reemplaza por
+   * completo cada bloque curso+área que aparezca (reimportar no duplica) y
+   * conserva el resto. Devuelve lo mismo que listar_ y cuáles son los `nuevos`.
    */
   function guardarFilas_(ss, filasNuevas) {
-    if (!filasNuevas.length) return { ok: false, error: 'No se encontró ninguna fila válida.' };
-    // Códigos duplicados dentro del mismo bloque: aviso claro antes de guardar.
-    var vistos = {};
-    for (var j = 0; j < filasNuevas.length; j++) {
-      var k = filasNuevas[j][0] + '||' + filasNuevas[j][1] + '||' + filasNuevas[j][4];
-      if (vistos[k]) return { ok: false, error: 'Código repetido: ' + filasNuevas[j][4] + ' (en ' + filasNuevas[j][1] + ').' };
-      vistos[k] = 1;
-    }
-    var sh = hoja_(ss);
-    var bloques = {};
+    var sh = hoja_(ss), bloques = {};
     filasNuevas.forEach(function (f) { bloques[f[0] + '||' + f[1]] = 1; });
     var conservadas = (sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, 8).getValues())
       .filter(function (f) { return f[0] && !bloques[String(f[0]).trim() + '||' + String(f[1]).trim()]; });
     var todas = conservadas.concat(filasNuevas);
-    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 8).clearContent();
-    if (todas.length) sh.getRange(2, 1, todas.length, 8).setValues(todas.map(sinFormulas_));
-    return { ok: true, filas: filasNuevas.length, bloques: Object.keys(bloques).length, resumen: resumen_(ss) };
+    escribir_(sh, todas);
+    var propias = filas_(null, [[]].concat(todas));
+    return { ok: true, filas: filasNuevas.length, bloques: agrupar_(propias), usados: usados_(ss, propias),
+      nuevos: agruparHoja_(filasNuevas).map(function (b) { return { curso: b.curso, area: b.area }; }) };
   }
 
   // ── Importación desde Séneca ────────────────────────────────────────────
@@ -270,39 +372,16 @@ var MapaPropio = (function () {
     return { ok: true, filas: rellenarPesosSeneca_(filas) };
   }
 
-  function importarSeneca_(ss, csvCriterios, csvPonRA, csvPonCE) {
-    var p = parsearSeneca_(csvCriterios, csvPonRA, csvPonCE);
-    if (!p.ok) return p;
-    var res = guardarFilas_(ss, p.filas);
-    if (res.ok) res.descartadas = [];
-    return res;
-  }
-
   /** Borra un bloque curso+área completo. */
   function borrar_(ss, curso, area) {
     var sh = hoja_(ss);
-    if (sh.getLastRow() < 2) return { ok: true, resumen: [] };
+    if (sh.getLastRow() < 2) return { ok: true, bloques: [] };
     var datos = sh.getRange(2, 1, sh.getLastRow() - 1, 8).getValues()
       .filter(function (f) {
         return f[0] && !(String(f[0]).trim() === curso && String(f[1]).trim() === area);
       });
-    sh.getRange(2, 1, sh.getLastRow() - 1, 8).clearContent();
-    if (datos.length) sh.getRange(2, 1, datos.length, 8).setValues(datos.map(sinFormulas_));
-    return { ok: true, resumen: resumen_(ss) };
-  }
-
-  /** Detalle de un bloque para el editor de pesos: RA con sus criterios. */
-  function detalle_(ss, curso, area) {
-    var ras = {}, orden = [];
-    filas_(ss).forEach(function (f) {
-      if (f.curso !== curso || f.area !== area) return;
-      var k = f.competencia || '';
-      if (!ras[k]) { ras[k] = { ra: k, raTexto: f.raTexto || '', peso: f.pesoRA, criterios: [] }; orden.push(k); }
-      if (ras[k].peso === '' && f.pesoRA !== '') ras[k].peso = f.pesoRA;
-      if (!ras[k].raTexto && f.raTexto) ras[k].raTexto = f.raTexto;
-      ras[k].criterios.push({ codigo: f.codigo, texto: f.texto, peso: f.pesoCriterio });
-    });
-    return { curso: curso, area: area, ras: orden.map(function (k) { return ras[k]; }) };
+    escribir_(sh, datos);
+    return { ok: true, bloques: agruparHoja_(datos) };
   }
 
   /**
@@ -313,7 +392,7 @@ var MapaPropio = (function () {
    */
   function guardarBloque_(ss, curso, area, cambios) {
     var sh = hoja_(ss);
-    if (sh.getLastRow() < 2) return { ok: true };
+    if (sh.getLastRow() < 2) return { ok: true, bloques: [] };
     var n = sh.getLastRow() - 1;
     var datos = sh.getRange(2, 1, n, 8).getValues();
     var pr = (cambios && cambios.ras) || {}, cr = (cambios && cambios.criterios) || {};
@@ -322,10 +401,11 @@ var MapaPropio = (function () {
       var x = Number(String(v).replace(',', '.'));
       return isNaN(x) ? '' : x;
     };
+    var tiene = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
     datos.forEach(function (f) {
       if (String(f[0]).trim() !== curso || String(f[1]).trim() !== area) return;
       var ra = String(f[2]).trim(), cod = String(f[4]).trim();
-      if (ra in pr) {
+      if (tiene(pr, ra)) {
         var rp = pr[ra];
         if (rp && typeof rp === 'object') {
           if ('peso' in rp) f[3] = num(rp.peso);
@@ -334,7 +414,7 @@ var MapaPropio = (function () {
           f[3] = num(rp);
         }
       }
-      if (cod in cr) {
+      if (tiene(cr, cod)) {
         var c = cr[cod];
         if (c && typeof c === 'object') {
           if ('peso' in c) f[6] = num(c.peso);
@@ -344,46 +424,38 @@ var MapaPropio = (function () {
         }
       }
     });
-    sh.getRange(2, 1, n, 8).setValues(datos.map(sinFormulas_));
-    return { ok: true };
+    escribir_(sh, datos);
+    return { ok: true, bloques: agruparHoja_(datos) };
   }
 
-  return { filas_: filas_, resumen_: resumen_, importar_: importar_, borrar_: borrar_,
-    detalle_: detalle_, guardarBloque_: guardarBloque_,
-    importarSeneca_: importarSeneca_, parsearSeneca_: parsearSeneca_ };
+  return { filas_: filas_, listar_: listar_, revisar_: revisar_, importar_: importar_, borrar_: borrar_,
+    reponer_: reponer_, guardarBloque_: guardarBloque_ };
 })();
 
-/** Bloques de criterios propios del profe (curso+área con nº de RA/criterios). */
-function getMapaPropio() {
-  return MapaPropio.resumen_(abrirCuaderno_());
+/** Criterios propios del profe: {bloques: [curso+área con sus RA y criterios], usados: {evalId: [código]}}. */
+function listarMapaPropio() {
+  return MapaPropio.listar_(abrirCuaderno_());
 }
 
-/** Importa criterios propios pegados desde una hoja. Devuelve {ok, ...}. */
-function importarMapaPropio(texto) {
+/** Vista previa de lo que se va a añadir (ver MapaPropio.leer_); no guarda nada. */
+function revisarMapaPropio(d) { return MapaPropio.revisar_(d); }
+
+/** Añade criterios propios: d = {texto} pegado o {criterios, pesosRA, pesosCE} de Séneca. */
+function importarMapaPropio(d) {
   var ss = abrirCuaderno_();
-  return conLockUsuario_(function () { return MapaPropio.importar_(ss, texto); }, 'El mapa');
+  return conLockUsuario_(function () { return MapaPropio.importar_(ss, d); }, 'El mapa');
 }
 
-/**
- * Importa RA, criterios y ponderaciones desde los CSV que exporta Séneca.
- * El de criterios es obligatorio; los dos de ponderación, opcionales.
- */
-function importarSenecaMapaPropio(csvCriterios, csvPonRA, csvPonCE) {
+/** «Deshacer» de eliminarMapaPropio. */
+function reponerMapaPropio(bloque) {
   var ss = abrirCuaderno_();
-  return conLockUsuario_(function () {
-    return MapaPropio.importarSeneca_(ss, csvCriterios, csvPonRA, csvPonCE);
-  }, 'El mapa');
+  return conLockUsuario_(function () { return MapaPropio.reponer_(ss, bloque); }, 'El mapa');
 }
 
 /** Elimina un bloque curso+área de criterios propios. */
 function eliminarMapaPropio(curso, area) {
   var ss = abrirCuaderno_();
   return conLockUsuario_(function () { return MapaPropio.borrar_(ss, curso, area); }, 'El mapa');
-}
-
-/** Detalle de un bloque (RA + criterios con pesos) para el editor. */
-function getMapaPropioDetalle(curso, area) {
-  return MapaPropio.detalle_(abrirCuaderno_(), curso, area);
 }
 
 /** Guarda la edición de un bloque: textos de criterio y pesos (RA y criterio). */

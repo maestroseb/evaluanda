@@ -11,7 +11,12 @@ Se activa para cada curso escolar por separado.
 
 ## 2. Añade tus RA y criterios
 
-Prepara una hoja de cálculo con **una fila por criterio** y estas siete columnas, en este orden:
+En **Criterios propios → Añadir módulos** tienes tres formas. En todas ves cómo queda antes de guardar.
+
+**Desde Séneca** (Andalucía). Sube los archivos CSV tal como los descargas: el de los criterios de evaluación y, si los
+tienes, los de los pesos.
+
+**Pegar una tabla.** Prepara una hoja de cálculo con **una fila por criterio** y estas siete columnas, en este orden:
 
 | Curso | Módulo | RA | Peso del RA | Código | Texto del criterio | Peso del criterio |
 |---|---|---|---|---|---|---|
@@ -19,11 +24,17 @@ Prepara una hoja de cálculo con **una fila por criterio** y estas siete columna
 | 1º Cocina | 0026 Procesos básicos | RA1: Recepciona materias primas | 30 | RA1.b | Almacena según normativa | 80 |
 | 1º Cocina | 0026 Procesos básicos | RA2: Preelabora | 70 | RA2.a | Selecciona útiles | |
 
-Copia las filas y pégalas en **Criterios propios → Importar**.
+Copia las filas y pégalas.
+
+**Con una IA.** Si solo tienes un PDF o una web, copia las instrucciones, pégalas en tu IA con el texto oficial y pega
+aquí la tabla que te devuelva. Repásala antes de añadirla.
+
+Ten en cuenta:
 
 - Si dejas los pesos vacíos, todos cuentan igual.
-- Si vuelves a importar el mismo curso y módulo, sustituye al anterior: no se duplica.
-- Para corregir un texto o cambiar un peso, pulsa **Editar**.
+- Si vuelves a añadir el mismo curso y módulo, sustituye al anterior: no se duplica.
+- Para corregir un texto o cambiar un peso, pulsa **Editar**. Los demás pesos se ajustan para sumar 100.
+- En cada módulo ves qué clases lo usan y qué criterios te faltan por trabajar.
 
 ## 3. Crea la clase y evalúa
 

@@ -7,8 +7,12 @@ var DB = path.join(__dirname, 'db.json');
 var PUERTO = +process.argv[2] || 8080;
 var LATENCIA = +(process.env.LAT || 120); // ms, simula el viaje a Apps Script
 
+// CUENTAS=1: varias cuentas (el módulo Centro). Cada llamada a /run puede llevar `como: 'nombre.apellido@…'`;
+// sin él, y en la página, es la del profe de ejemplo. Necesita una base creada también con CUENTAS=1.
+var PROFE = 'profe@demo.es', cuenta = PROFE;
+
 var ctx;
-var gas = require('./gas')({ repo: REPO, db: DB, global: function () { return ctx; } });
+var gas = require('./gas')({ repo: REPO, db: DB, global: function () { return ctx; }, usuario: process.env.CUENTAS ? function () { return cuenta; } : null });
 var SCRIPTS = fs.readdirSync(REPO).filter(function (f) { return /\.gs$/.test(f); }).sort().map(function (f) {
   return new vm.Script(fs.readFileSync(path.join(REPO, f), 'utf8'), { filename: f });
 });
@@ -17,6 +21,8 @@ var SCRIPTS = fs.readdirSync(REPO).filter(function (f) { return /\.gs$/.test(f);
 function nuevaEjecucion() {
   ctx = vm.createContext(Object.assign({}, gas.globals));
   SCRIPTS.forEach(function (s) { s.runInContext(ctx); });
+  // El nombre de cada cuenta sale de su correo: «ana.gil@…» → «Ana Gil».
+  if (process.env.CUENTAS) ctx.nombreDe_ = function () { return cuenta.split('@')[0].replace(/(^|\.)(.)/g, function (_, p, l) { return (p && ' ') + l.toUpperCase(); }); };
   // EXTERNO=1: CSS y JS como en producción, desde /codigo/ (carga-externa.html).
   if (process.env.EXTERNO) ctx.EXTERNO_ = externo().datos;
   // FLAGS=a,b abre esas banderas en pruebas a todo el mundo (p. ej. un módulo aún en privado).
@@ -57,6 +63,7 @@ http.createServer(function (req, res) {
     req.on('end', function () {
       var m = JSON.parse(b), out;
       try {
+        cuenta = m.como || PROFE;
         nuevaEjecucion();
         if (typeof ctx[m.fn] !== 'function' || /_$/.test(m.fn)) throw new Error('Función no disponible: ' + m.fn);
         out = { res: ctx[m.fn].apply(null, m.args) };
@@ -79,6 +86,7 @@ http.createServer(function (req, res) {
   if (url.pathname === '/') {
     var p = {}; url.searchParams.forEach(function (v, k) { p[k] = v; });
     try {
+      cuenta = PROFE;
       nuevaEjecucion();
       var html = ctx.doGet({ parameter: p }).getContent();
       return enviar(res, 200, 'text/html; charset=utf-8', html.replace(/<head>/i, '<head>' + SHIM));

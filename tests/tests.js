@@ -539,6 +539,35 @@ ok(repartir_(7).reduce(function (a, c) { return a + c; }, 0) === 100 && repartir
 ok(repartir_(3).reduce(function (a, c) { return a + c; }, 0) === 100,
   'repartir_: 3 partes suman 100');
 
+// Criterios propios: lo pegado, la vista previa y la forma en que se agrupan.
+var MP = (function () {
+  var HOJAS = {}, sinFormulas_ = function (f) { return f; };
+  eval(mapaSrc.replace('var MapaPropio =', 'MapaPropio =').replace(/\n\/\*\* Criterios propios del profe: \{[\s\S]*$/, ''));
+  return MapaPropio;
+})();
+var fp = ['curso\tmódulo\tRA\tpeso RA\tcódigo\ttexto\tpeso criterio',
+  '1º Cocina\tBase\tRA1: Recibe\t30\tRA1.a\tUno\t33,5', '1º Cocina\tBase\tRA1: Recibe\t30%\tRA1.b\tDos\t66,5',
+  '1º Cocina\tBase\tRA2: Prepara\t70', '1º Cocina\tBase\tRA2: Prepara\t70\tRA2.a\tTres\tmucho'].join('\n');
+var rev = MP.revisar_({ texto: fp });
+ok(rev.ok && rev.bloques.length === 1 && rev.bloques[0].ras.length === 1 && rev.bloques[0].ras[0].criterios.length === 2,
+  'criterios propios: la tabla pegada se agrupa por módulo y RA, sin la cabecera');
+ok(rev.bloques[0].ras[0].peso === 30 && rev.bloques[0].ras[0].criterios[0].peso === 33.5, 'criterios propios: pesos con coma y con %');
+ok(rev.descartadas.length === 2 && /^Línea 4: .*falta el código y el texto/.test(rev.descartadas[0]) && /^Línea 5: .*peso del criterio/.test(rev.descartadas[1]),
+  'criterios propios: una fila a medias se descarta con su motivo (no se lee como otro formato)');
+var seis = MP.revisar_({ texto: 'C\tM\tRA1\t40\tRA1.a\tTexto' }).bloques[0].ras[0];
+ok(seis.ra === 'RA1' && seis.peso === 40 && seis.criterios[0].codigo === 'RA1.a' && seis.criterios[0].texto === 'Texto', 'criterios propios: 6 columnas, sin el peso del criterio');
+var seisSinRA = MP.revisar_({ texto: 'C\tM\tCE1\t1.1\tTexto A\t20' }).bloques[0].ras[0];
+ok(seisSinRA.peso === '' && seisSinRA.criterios[0].codigo === '1.1' && seisSinRA.criterios[0].peso === 20, 'criterios propios: 6 columnas con código numérico no lo toma por peso');
+ok(MP.revisar_({ texto: fp + '\n3º\tReligión\tREL.1\tTexto' }).bloques.length === 2, 'criterios propios: una fila corta pero completa vale entre filas largas');
+var escrito = null, hojaMP = { getDataRange: function () { return { getValues: function () { return [[]]; } }; }, getLastRow: function () { return 1; }, getRange: function () { return { setValues: function (v) { escrito = v; } }; } };
+MP.importar_({ getSheetByName: function () { return hojaMP; } }, { texto: 'C\tM\tRA1\t30\ta\tT\t\nC\tM\tRA1\t\tb\tU\t' });
+ok(escrito && escrito[1][3] === 30, 'criterios propios: el peso del RA se guarda en todas sus filas');
+var cuatro = MP.revisar_({ texto: '3º Primaria\tReligión\tREL.3.1\tTexto' }).bloques[0].ras[0];
+ok(cuatro.ra === '' && cuatro.peso === '' && cuatro.criterios[0].codigo === 'REL.3.1', 'criterios propios: 4 columnas, sin RA ni pesos');
+ok(MP.revisar_({ texto: 'C\tM\tRA1\t\ta\tT\t\tTexto del RA' }).bloques[0].ras[0].raTexto === 'Texto del RA', 'criterios propios: 8ª columna, el texto del RA');
+ok(/^Código repetido/.test(MP.revisar_({ texto: 'C\tM\ta\tT\nC\tM\ta\tU' }).error) && !MP.revisar_({ texto: '' }).ok, 'criterios propios: código repetido o nada que leer');
+ok(MP.revisar_({ criterios: senCrit, pesosRA: senRA, pesosCE: senCE }).bloques[0].ras.length === 2, 'criterios propios: vista previa de Séneca');
+
 // ════════════════════════════════════════════════════════════════════
 // 6. ACTA DE UN EVENTO (HTML de la descripción → texto del documento)
 // ════════════════════════════════════════════════════════════════════
@@ -1722,44 +1751,9 @@ ok((pcSrc.match(/Centro\.exigirMiembro_\(cId\)/g) || []).length === 2, 'PlanComp
   ok(base && ['"><img src=x onerror=alert(1)>', "');alert(1);//", '&#39;);alert(1);//', '\\'].every(function (id) { return sinId(id) === base; }),
     'pcPintarSesiones_: un id manipulado no sale de su atributo ni entra en el onchange');
 })();
-// El correo del claustro lo escribe cualquier miembro en la hoja: llega a los handlers como dato, nunca como código.
+// Centro: la hoja la edita cualquier miembro. Correos, pubId, nombres, horas… llegan a los handlers como dato, nunca como código.
 (function () {
-  var centroVistaCache = { principal: 'yo@x' };
-  eval(bloque(cli, 'function esc(') + bloque(cli, 'function centroOpt_(') + bloque(cli, 'function filaInterruptor_(') +
-    bloque(cli, 'function centroBoardHtml_(') + bloque(cli, 'function centroAvisoCargosHtml_(') + bloque(cli, 'function pintarCentroMarcar_(') + bloque(cli, 'function pintarCentroRoster_('));
-  var html = '', abrirModal = function (t, h) { html = h; };
-  var malo = 'x\');globalThis.colado=1;//"><b>', centroCache = { yo: 'yo@x' };
-  var centroAusencias = { ausentes: [{ email: malo, nombre: 'M' }], puedoMarcar: false };
-  var claustro = [{ email: malo, nombre: 'M', rol: 'miembro', estado: 'invitado' }];
-  function decod(s) {
-    return s.replace(/&#39;/g, '\'').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-  }
-  /** Ejecuta cada handler del HTML como el navegador (atributos descodificados): «función:correo recibido». */
-  function handlers(h) {
-    var vistos = [], App = new Proxy({}, { get: function (o, f) { return function (correo) { vistos.push(f + ':' + correo); }; } });
-    (h.match(/<[a-z]+ [^>]*>/g) || []).forEach(function (tag) {
-      var on = / on[a-z]+="([^"]*)"/.exec(tag), dato = / data-email="([^"]*)"/.exec(tag);
-      if (on) new Function('App', decod(on[1])).call({ dataset: { email: dato ? decod(dato[1]) : undefined } }, App);
-    });
-    return vistos.join('\n');
-  }
-  function esperado(fs) { return fs.map(function (f) { return f + ':' + malo; }).join('\n'); }
-  ok(handlers(centroBoardHtml_()) === esperado(['centroVerAusente']), 'Ausencias de hoy: el correo llega intacto y como dato');
-  pintarCentroMarcar_(claustro);
-  ok(handlers(html) === esperado(['centroToggleAusencia']), 'Marcar ausencias: el correo llega intacto y como dato');
-  pintarCentroRoster_(claustro);
-  ok(handlers(html) === esperado(['centroRol', 'centroReenviar', 'centroEliminar']), 'Miembros: el correo llega intacto y como dato');
-  claustro[0].estado = 'activo';
-  pintarCentroRoster_(claustro);
-  ok(handlers(html) === esperado(['centroRol', 'centroCeder', 'centroEliminar']), 'Miembros: ceder, solo a quien ya se ha unido');
-  centroVistaCache.porConfirmar = claustro;
-  ok(handlers(centroAvisoCargosHtml_()) === esperado(['centroConfirmarAdmin', 'centroConfirmarAdmin']), 'Admin por confirmar: el correo llega intacto y como dato');
-  ok(globalThis.colado === undefined, 'el correo de una fila del claustro no se ejecuta');
-})();
-
-// Centro: la hoja la edita cualquier miembro; un pubId manipulado no puede salirse de su atributo al pintar.
-(function () {
-  var malo = 'pub_1"><img src=x onerror=alert(1)>\'+alert(1)+\'';
+  var malo = 'x\');globalThis.colado=1;//"><img src=x onerror=globalThis.colado=1>';
   eval(bloque(cenSrc, 'function contenidoDeFila_(') + bloque(cenSrc, 'function leerPublicaciones_('));
   var ssPub = { getSheetByName: function () { return { getDataRange: function () { return { getValues: function () {
     return [['pubId'], [malo, 'a@x', 'Mat', '5', '', 'T', '{}', '', 1], ['pub_ab12cd34', 'b@x', 'Mat', '5', '', 'T', '{}', '', 1]];
@@ -1767,40 +1761,78 @@ ok((pcSrc.match(/Centro\.exigirMiembro_\(cId\)/g) || []).length === 2, 'PlanComp
   var ids = leerPublicaciones_(ssPub).map(function (p) { return p.pubId; });
   ok(!/["'<>`\\]/.test(ids[0]) && ids[1] === 'pub_ab12cd34', 'leerPublicaciones_: pubId saneado; el normal, intacto');
 
-  // El cliente, por su cuenta (una respuesta aún en caché puede traer el id sin sanear).
-  var cont = { innerHTML: '' };
-  var document = { getElementById: function () { return cont; } };
-  var nada = function () { return ''; }, si = function () { return true; };
-  var centroActualizarNav_ = nada, centroFechaCorta_ = nada, centroAreaBadge_ = nada, centroOrdenSes_ = function () { return 0; };
-  var centroPasaFiltro_ = si, centroKanbanHtml_ = function (items, tarjeta) { return items.map(tarjeta).join(''); };
-  var centroDia = new Date(2026, 0, 5), centroSemanaLunes = centroDia; // lunes
-  var centroProgCache = [{ pubId: malo, autor: 'A' }], centroSes = [{ pubId: malo, fecha: '2026-01-05', titulo: 'T' }];
-  eval(['esc', 'centroISO_', 'pintarCentroListado_', 'centroRenderSemana_', 'centroRenderDia_']
-    .map(function (f) { return bloque(cli, 'function ' + f + '('); }).join('\n'));
-  [['Completa', pintarCentroListado_, 'App.centroVerPrograma(this.dataset.pub)'],
-    ['Semana', centroRenderSemana_, "App.centroVerSesion(this.dataset.pub,'2026-01-05')"],
-    ['Día', centroRenderDia_, "App.centroVerSesion(this.dataset.pub,'2026-01-05')"]].forEach(function (v) {
-    cont.innerHTML = '';
-    v[1]();
-    ok(cont.innerHTML.indexOf('<img') < 0 && cont.innerHTML.indexOf('data-pub="' + esc(malo) + '" onclick="' + v[2] + '"') > 0,
-      'Centro (' + v[0] + '): el pubId va escapado en data-pub y nunca dentro del onclick');
+  // El cliente, por su cuenta: el módulo entero, con un documento de mentira que apunta todo el HTML que se pinta.
+  var pintado = [], nodos = {}, cola = {};
+  function nodo() {
+    var h = '';
+    return { get innerHTML() { return h; }, set innerHTML(v) { h = v; pintado.push(v); }, classList: { toggle: function () {} }, contains: function () { return false; },
+      querySelector: function () { return nodo(); }, focus: function () {}, getBoundingClientRect: function () { return { left: 0 }; }, value: '' };
+  }
+  var doc = { getElementById: function (id) { return nodos[id] || (nodos[id] = nodo()); }, querySelectorAll: function () { return []; }, activeElement: null, addEventListener: function () {}, contains: function () { return true; } };
+  var util = ['esc', 'normBuscar_', 'ordenCurso_', 'nRub_', 'centroOpt_', 'isoLocal_', 'minutosHora_', 'diaSemanaIso_'].map(function (f) { return bloque(cli, 'function ' + f + '('); });
+  var ini = cli.indexOf('  // ---- la VISTA «Centro»: Hoy, Programaciones'), fin = cli.indexOf('  // ---------- criterios propios: módulo revelado');
+  ok(ini > 0 && fin > ini, 'el módulo del centro está en el cliente');
+  var modulo = cli.slice(ini, fin);
+  var C = new Function('document', 'pintado', 'cola', 'window', util.join('\n') + '\n' + modulo + `
+    var vistaActual = 'vista-centro', centroCache = null, divCache, calendarioCache = null, finDeslizAnim_ = null;
+    var DIAS_SEM = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'], MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    function nada() { return ''; }
+    var svgUI = nada, spinner = nada, avisoOk = nada, cerrarModal = nada, mandoMovil_ = nada, esFestivo_ = nada, refrescarCentroAccesos_ = nada, reducirMovimiento_ = function () { return true; };
+    var itemsVisIndice_ = function () { return []; }, hoyAsis_ = function () { return isoLocal_(new Date()); }, iniciales = function (n) { return n.slice(0, 2); }, fechaCorta_ = function (f) { return f; };
+    function areaTxt_(a) { return String(a || ''); }
+    function areasDeEval_(a) { return [a]; }
+    function diaSemana() {}
+    function setInterval() {}
+    function abrirModal(t, h) { pintado.push(h); }
+    function menuFlotante_(id, h) { pintado.push(h); }
+    function llamarConFallo_(fn, args, bien) { if (cola[fn]) bien(cola[fn]); }
+    function abrirModalDiferido_(t, fn, args, bien) { bien(cola[fn]); }
+    return { aplicar: aplicarVistaCentro_, tab: function (t) { ce_.tab = t; pintarCentro_(); }, cal: function (m, cu) { ce_.cal = m; ce_.cu = cu; pintarCentro_(); }, agr: ceAgr, faltas: ceFaltas,
+      hoja: ceHoja, comp: centroPublicarUI, puesto: cePuesto, menu: function (e) { menuGenteCe({ dataset: { email: e } }); }, centros: menuCentro, ses: function () { ceSesion(0); }, sinCentro: function () { centroVistaCache.estado.activo = ''; pintarCentro_(); },
+      inv: centroInvitar, grupo: grupoCe_, horas: horasCe_, sigla: sigCe_, sel: function () { return ce_.sel; } };`)(doc, pintado, cola, { scrollTo: function () {} });
+  var d = new Date(), hoy = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  var persona = function (rol, estado) { return { email: malo, nombre: malo, rol: rol, estado: estado, puesto: malo }; };
+  var clase = function (g, hora) { return { email: malo, hora: hora, fin: '10:00', clase: malo, area: malo, curso: g, grupo: malo, unidad: malo, titulo: malo }; };
+  cola.centroProgramacion = { pubId: malo, area: malo, curso: malo, autor: malo, actualizado: malo,
+    contenido: { unidades: [{ nombre: malo, sesiones: [{ titulo: malo, fecha: hoy, paginas: malo, deberes: malo }, { titulo: malo, fecha: malo }] }] } };
+  cola.centroSesiones = [{ pubId: malo, uds: [malo], ses: [[hoy, 0, malo], [malo, 0, malo]] }];
+  cola.centroAgendaDia = [Object.assign(clase('3º', '09:00'), { descripcion: malo, paginas: malo, deberes: malo }), clase(malo, malo)];
+  cola.centroPublicarInfo = { areas: [{ area: malo, curso: malo, nUnidades: 1, publicado: malo, cambiada: true, cambios: 2 }], autoSync: false };
+  C.aplicar({ nombre: malo, rol: 'admin', principal: 'yo@x', estado: { activo: malo, yo: 'yo@x', centros: [{ id: malo, nombre: malo }] }, porConfirmar: [persona('miembro', 'activo')], alteradas: 1,
+    roster: [persona('miembro', 'activo'), persona('jefatura', 'invitado')], ausencias: { ausentes: [{ email: malo, nombre: malo, motivo: malo }], puedoMarcar: true },
+    clasesHoy: [clase('3º', '09:00'), clase(malo, malo)],
+    programaciones: [{ pubId: malo, area: malo, curso: malo, autor: malo, email: malo, mia: true, actualizado: malo, uds: [[malo, hoy]] }] });
+  ['hoy', 'prog', 'claustro', 'cal'].forEach(C.tab);
+  [['dia', ''], ['semana', ''], ['mes', ''], ['dia', malo], ['semana', malo], ['mes', malo]].forEach(function (x) { C.cal(x[0], x[1]); });
+  C.tab('prog'); C.agr('p'); C.ses(); C.faltas(); C.hoja(malo); C.comp(); C.puesto(malo); C.menu(malo); C.centros(); C.inv(); C.sinCentro();
+  var todo = pintado.join('\n');
+  ok(pintado.length > 25 && todo.split('onerror=globalThis').length > 60 && todo.indexOf('<img') < 0, 'todo lo que pinta el centro va escapado (' + pintado.length + ' trozos)');
+  function decod(x) { return x.replace(/&#39;/g, '\'').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); }
+  var n = 0, sucios = [], vistos = {};
+  (todo.match(/<[a-z0-9]+ [^>]*>/g) || []).forEach(function (tag) {
+    var on = / on[a-z]+="([^"]*)"/.exec(tag);
+    if (!on) return;
+    n++;
+    if (/colado/.test(decod(on[1]))) sucios.push(tag);
+    var dato = / data-(?:email|id|pub)="([^"]*)"/.exec(tag);
+    if (dato && /dataset/.test(on[1]) && decod(dato[1]) === malo) vistos[/App\.(\w+)/.exec(on[1])[1]] = 1;
   });
-})();
+  ok(n > 60 && !sucios.length, 'ningún dato de la hoja entra en el código de un botón (' + n + ' botones) ' + (sucios[0] || ''));
+  ok(['centroConfirmarAdmin', 'ceHoja', 'centroReenviar', 'centroEliminar', 'cePuesto', 'elegirCe', 'usarCentro'].filter(function (f) { return !vistos[f]; }).length <= 1, 'correos e identificadores llegan intactos, como dato: ' + Object.keys(vistos));
+  ok(globalThis.colado === undefined, 'nada de la hoja se ejecuta');
 
-console.log('\n23b. Centro: el nombre del centro se escapa en el selector de la cabecera');
-(function () {
-  var acc = { innerHTML: '' }, h = { textContent: '' };
-  var pintar = new Function('document', 'centroVistaCache', 'centroCache',
-    bloque(cli, 'function esc(s)') + bloque(cli, 'function centroOpt_(') + bloque(cli, 'function pintarCentroCabecera_(') +
-    '\nreturn pintarCentroCabecera_;');
-  var doc = { getElementById: function (id) { return id === 'centro-acciones' ? acc : id === 'centro-titulo' ? h : null; } };
-  pintar(doc, { nombre: 'IES Uno', rol: 'docente' }, { activo: 'c2', centros: [
-    { id: 'c1', nombre: '</option></select><img src=x onerror="alert(1)">' }, { id: 'c2', nombre: 'IES Uno' }, { id: 'c"3', nombre: '' }] })();
-  ok(!/<img/i.test(acc.innerHTML) && (acc.innerHTML.match(/<\/select>/g) || []).length === 1 &&
-    acc.innerHTML.indexOf('&lt;/option&gt;&lt;/select&gt;&lt;img src=x onerror=&quot;alert(1)&quot;&gt;</option>') > 0,
-    'selector de centro: un nombre con HTML se muestra como texto');
-  ok(acc.innerHTML.indexOf('<option value="c2" selected>IES Uno</option><option value="c&quot;3">Centro</option>') > 0 &&
-    (acc.innerHTML.match(/ selected/g) || []).length === 1, 'selector de centro: marca el activo, escapa el id y sin nombre dice «Centro»');
+  console.log('\n23b. Centro: grupos, horas y siglas de «Hoy»');
+  var g = function (grupo, curso, cl) { var r = C.grupo({ grupo: grupo, curso: curso, clase: cl }); return r && r.etq; };
+  [['3º A', '3º Primaria', '3ºA'], ['3ºB', '3º Primaria', '3ºB'], ['3.º A', '3º Primaria', '3ºA'], ['3A', '3º Primaria', '3ºA'], ['Lengua 3º A', '3º Primaria', '3ºA'], ['3º de Primaria B', '3º Primaria', '3ºB'],
+    ['1º ESO B', '1º ESO', '1ºB ESO'], ['4 años A', '4 años', null], ['Los delfines', '3º Primaria', null], ['4º A', '3º Primaria', null], ['3º', '3º Primaria', '3º'], ['3º Primaria', '3º Primaria', '3º'],
+    ['3º avanzado', '3º Primaria', null], ['', '', null], ['12 A', '2º Primaria', null]].forEach(function (x) {
+    var r = g(x[0], x[1]);
+    ok(x[0] === '4 años A' ? /^4( años |º)A$/.test(r) : r === x[2], 'grupo «' + x[0] + '» (' + x[1] + ') → ' + r);
+  });
+  ok(g('Mis peques', '3º Primaria', 'Lengua 3ºC') === '3ºC', 'si el grupo no lo dice, vale el nombre de la clase');
+  var h = C.horas([{ hora: '09:00', fin: '09:45' }, { hora: '09:05', fin: '09:45' }, { hora: '09:00', fin: '09:50' }, { hora: '09:45', fin: '10:30' }, { hora: 'x' }, { hora: '12:00' }], 9 * 60 + 47);
+  ok(h.map(function (x) { return x.h + (x.ya ? '*' : x.pas ? '-' : ''); }).join() === '09:00-,09:45*,12:00', 'horas: junta 9:00 y 9:05, y sabe cuál es la de ahora');
+  ok(['Matemáticas', 'Educación Física', 'Educación Plástica y Visual', 'Primera Lengua Extranjera: Inglés', 'Conocimiento del Medio', 'Educación en Valores', ''].map(C.sigla).join() === 'MAT,EF,PLÁ,ING,CON,VAL,·', 'siglas de las áreas');
 })();
 
 // Clase globalizada (Infantil): varias áreas en una clase; sus criterios son la unión.
@@ -2682,6 +2714,7 @@ console.log('\n33. Plano de clase y unidad: nombres e ids ajenos, escapados');
 
 console.log('\n34. Centro: cargos y fichas firmados (varias cuentas)');
 require('./centro-firma.js')(ok);
+require('./centro-compartir.js')(ok);
 
 console.log('\n35. Contador de uso');
 require('./contador.js')(ok);

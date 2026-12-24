@@ -56,10 +56,10 @@ html[data-claro] :is(.seg-toggle .seg-btn,.planner-modo){border-radius:6px}
 html[data-claro] :is(.seg-toggle .seg-btn.activo,.planner-modo.activo){color:var(--tinta)}
 
 /* ---- Tarjetas: papel con trazo; al pasar se levantan con sombra sólida ---- */
-html[data-claro] :is(.tarjeta,.clase-card,.tarjeta-crit,.centro-card,.cabecera-clase){border:var(--trazo)}
+html[data-claro] :is(.tarjeta,.clase-card,.cabecera-clase){border:var(--trazo)}
 html[data-claro] .tarjeta-color{border-left-width:5px}
 @media (hover:hover){
- html[data-claro] :is(.tarjeta:not(.tarjeta-unidad),.clase-card,.tarjeta-crit,.centro-card):hover{transform:translate(-3px,-3px);border-color:var(--tinta)}
+ html[data-claro] :is(.tarjeta:not(.tarjeta-unidad),.clase-card):hover{transform:translate(-3px,-3px);border-color:var(--tinta)}
 }
 /* Clase: papel con trazo; el color, en una franja plana arriba (oscurecida un
    punto, como la de «Ahora») y en el sello redondo del icono. La de ahora se
