@@ -1,4 +1,4 @@
-// Contador de uso (docs/contador/Codigo.gs) sobre el emulador de la maqueta.
+// Contador de uso (docs/contador/Codigo.js) sobre el emulador de la maqueta.
 'use strict';
 var fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm');
 var REPO = path.join(__dirname, '..');
@@ -7,7 +7,7 @@ module.exports = function (ok) {
   var gas = require('../tools/maqueta/gas.js')({ repo: REPO, usuario: function () { return 'autor@x.es'; },
     db: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'contador-')), 'db.json'), global: function () { return con; } });
   var con = vm.createContext(Object.assign({}, gas.globals)), hoy = '2026-12-01';
-  vm.runInContext(fs.readFileSync(path.join(REPO, 'docs/contador/Codigo.gs'), 'utf8') + '\nhoy_ = function () { return __hoy(); }; json_ = function (o) { return o; };',
+  vm.runInContext(fs.readFileSync(path.join(REPO, 'docs/contador/Codigo.js'), 'utf8') + '\nhoy_ = function () { return __hoy(); }; json_ = function (o) { return o; };',
     Object.assign(con, { __hoy: function () { return hoy; } }));
   function ping(correo, nombre, token) {
     return con.doPost({ postData: { contents: JSON.stringify({ token: token || con.TOKEN, correo: correo, nombre: nombre, version: 7 }) } });

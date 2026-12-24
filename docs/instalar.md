@@ -3,6 +3,12 @@
 La instala **una persona** (por ejemplo, la coordinación TIC) y el resto solo abre una dirección. Hace falta un
 ordenador; el profesorado puede usarla después desde cualquier dispositivo.
 
+Hay dos formas, y las dos dan el mismo resultado:
+
+- **Con el instalador** (recomendada): escribes dos órdenes y lo hace casi todo. Es la que se explica aquí.
+- **Con una extensión de Chrome**, si ya usas GitHub y prefieres no abrir una terminal:
+  [ver más abajo](#con-la-extensión-de-chrome). Hay más pasos a mano y la app tarda algo más en abrirse.
+
 ## Antes de empezar
 
 1. **Elige la cuenta que será dueña de la app.** Mejor una cuenta del centro que no dependa de una persona
@@ -55,6 +61,24 @@ Prueba con una o dos personas antes de compartir la dirección con el claustro
 
 La dirección no cambia y los datos del profesorado no se tocan: basta con recargar la página. Si has cambiado algo del
 código, vuelve a aplicarlo antes de actualizar.
+
+## Con la extensión de Chrome
+
+Usa **Google Apps Script GitHub Assistant**, de la Chrome Web Store. No es de Google ni de Evaluanda: pide acceso a tu
+GitHub y a tus proyectos de Apps Script, así que comprueba antes que tu centro lo permite.
+
+1. En GitHub, haz un **fork** (copia en tu cuenta) de este repositorio.
+2. Con la cuenta dueña de la app, crea un proyecto en <https://script.google.com> y llámalo **Evaluanda**.
+3. En ⚙ *Configuración del proyecto*, marca **Mostrar el archivo de manifiesto `appsscript.json`**.
+4. En la barra de la extensión, inicia sesión y elige tu copia del repositorio y la rama `main`. Pulsa **Pull** (↓) y
+   confirma: sustituye lo que haya en el proyecto.
+5. Comprueba que en `appsscript.json` aparece `oauthScopes`. Si no, copia ahí el contenido del de este repositorio.
+6. **Implementar → Nueva implementación → Aplicación web**. *Ejecutar como*: **Usuario que accede a la aplicación web**.
+   *Quién tiene acceso*: tu dominio. Autoriza los permisos si los pide.
+7. Copia la dirección que termina en `/exec` y **ábrela tú antes que nadie** para elegir la comunidad autónoma.
+
+**Para actualizar:** en tu copia de GitHub, **Sync fork**; en Apps Script, **Pull**; y después **Implementar → Gestionar
+implementaciones → ✏ → Versión: Nueva versión → Implementar**. No crees una implementación nueva: cambiaría la dirección.
 
 ## Ajustes de tu instalación
 

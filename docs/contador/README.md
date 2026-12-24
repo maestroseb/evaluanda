@@ -21,7 +21,7 @@ Ventajas frente a una hoja compartida con el dominio:
 
 1. **Crea el proyecto**: [script.google.com](https://script.google.com) →
    *Nuevo proyecto*. Llámalo, por ejemplo, «Evaluanda — Contador».
-2. **Pega el código** de `Codigo.gs` en el editor.
+2. **Pega el código** de `Codigo.js` en el editor.
 3. **Elige un token**: cambia la constante `TOKEN` por una cadena larga y
    aleatoria (por ejemplo, 32 caracteres). Guárdala, la necesitas en el paso 6.
 4. **Despliega**: *Implementar → Nueva implementación → Aplicación web*, con:
@@ -94,7 +94,7 @@ usándola (*último acceso*) y quién la probó y la dejó.
 ## Actualizar un contador ya instalado
 
 El despliegue automático **no toca** este proyecto. Para pasar a una versión
-nueva de `Codigo.gs`:
+nueva de `Codigo.js`:
 
 1. Pega el código nuevo en el editor del contador, **vuelve a poner tu
    `TOKEN`** y guarda. Si tu proyecto usa un `appsscript.json` con `oauthScopes`,

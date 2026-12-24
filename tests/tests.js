@@ -584,7 +584,7 @@ ok(horaValida_('mañana') === '' && horaValida_('17:00:30') === '', 'hora: basur
 // ════════════════════════════════════════════════════════════════════
 console.log('\n6b. Contador de uso: el resumen es solo del autor');
 (function () {
-  var contador = fs.readFileSync(path.join(RAIZ, 'docs/contador/Codigo.gs'), 'utf8');
+  var contador = fs.readFileSync(path.join(RAIZ, 'docs/contador/Codigo.js'), 'utf8');
   /** Abre /exec con ese visitante y ese autor: qué servicio responde y cuántas veces consolida. */
   function visitar(visita, autor) {
     var r = { via: '', consolidado: 0 };
