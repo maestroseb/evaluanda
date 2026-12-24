@@ -1,0 +1,93 @@
+<!-- Estilo Aurora: luminosa y amable. Manchas pastel de fondo que se ven a
+     través de paneles translúcidos, acento violeta con degradado violeta→rosa en
+     la acción principal, Plus Jakarta Sans y esquinas muy redondeadas.
+     Solo en modo claro (todo bajo html[data-claro]); en oscuro manda el tema
+     oscuro base. Se incluye en <head> solo con este estilo elegido (ver Code.gs).
+     Las reglas de componente van con :where(html[data-claro]) para no subir la
+     especificidad: ganan a la regla base equivalente por orden, pero dejan
+     mandar a las variantes más concretas (botón partido, primario sobre el
+     color de la clase, etc.). -->
+<link data-estilo-css rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<style data-estilo-css>
+  /* ---------- Tokens ---------- */
+  html[data-claro] {
+    --acento: #6d4aff; --acento-fuerte: #5634e8; --acento-suave: #ece6ff;
+    --aurora: linear-gradient(135deg, #6d4aff, #9b5cff 60%, #ff5fa2);
+    --bg: #f5f3ff; --borde: #ebe6fb; --borde-fuerte: #dcd4f7;
+    --texto: #1e1a3a; --texto-2: #605a7e; --texto-3: #7c7699;
+    --radio: 18px;
+    --sombra-1: 0 1px 2px rgba(76,48,190,.05), 0 2px 8px rgba(76,48,190,.06);
+    --sombra-2: 0 10px 28px rgba(76,48,190,.13);
+    --sombra-3: 0 20px 40px rgba(76,48,190,.16);
+    --sombra-activo: 0 6px 20px rgba(76,48,190,.12);
+    --sombra-primario: 0 6px 18px rgba(140,76,255,.32);
+    --chrome-bg: rgba(255,255,255,.7); --chrome-bg-2: rgba(255,255,255,.8);
+    /* Lateral y franja superior sin fondo propio (se ve la aurora); el cuerpo
+       es un panel de cristal translúcido. */
+    --lat-bg: transparent; --body-panel: rgba(255,255,255,.55);
+    --activo-bg: rgba(255,255,255,.92); --lat-hover: rgba(255,255,255,.55);
+    --chip-lat: rgba(255,255,255,.66); --fondo-2: #ece7fd;
+    --fila-par: #faf9ff; --fila-hover: #f3efff; --u-num-bg: #efeaff;
+    --th-sticky-bg: #f4f1ff; --toast-bg: #2a2150;
+    --u-cara-borde: #efebfc; --u-back-bg: #f7f5ff; --u-back-borde: #e9e4fb;
+  }
+
+  /* ---------- Fondo y tipografía ---------- */
+  html[data-claro] body {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; font-feature-settings: normal;
+    background:
+      radial-gradient(900px 600px at 0% 0%, #e0d8ff 0%, transparent 60%),
+      radial-gradient(800px 600px at 100% 15%, #d4f1ff 0%, transparent 55%),
+      radial-gradient(760px 540px at 55% 100%, #ffdff0 0%, transparent 60%),
+      #f6f4ff;
+  }
+  html[data-claro] h1 { font-weight: 800; letter-spacing: -.035em; }
+  html[data-claro] .modal h2 { font-weight: 800; letter-spacing: -.02em; }
+
+  /* ---------- Marco: lateral, franja superior y cuerpo ---------- */
+  html[data-claro] .sidebar, html[data-claro] .topbar { background: transparent; }
+  html[data-claro] main { border-color: rgba(255,255,255,.85); }
+  :where(html[data-claro]) .item-lat, :where(html[data-claro]) .menu-pill { border-radius: 14px; }
+  :where(html[data-claro]) .menu-pill::before { background: var(--aurora); }
+
+  /* ---------- Botones ---------- */
+  :where(html[data-claro]) .btn { border-radius: 12px; }
+  :where(html[data-claro]) .btn.primario { background: var(--aurora); border-color: transparent; }
+  @media (hover: hover) {
+    :where(html[data-claro]) .btn.primario:hover {
+      background: linear-gradient(135deg, #5634e8, #8a45f5 60%, #f04b93); }
+  }
+  /* Botón partido: UN degradado para las dos mitades (cada una lo empezaba de
+     nuevo y se veía la costura). La rejilla los pinta del color de la clase. */
+  :where(html[data-claro]) .btn-split:not(.nuevo-col-wrap):has(> .btn.primario) {
+    background: var(--aurora); border-radius: 12px; box-shadow: var(--sombra-primario); }
+  :where(html[data-claro]) .btn-split:not(.nuevo-col-wrap) > .btn.btn.primario { background: transparent; box-shadow: none; }
+  @media (hover: hover) {
+    :where(html[data-claro]) .btn-split:not(.nuevo-col-wrap) > .btn.btn.primario:hover { background: rgba(40,12,120,.16); }
+  }
+
+  /* ---------- Tarjetas: cristal claro sobre la aurora ----------
+     (menos las de unidad/rúbrica: su cara es opaca para tapar la cinta de
+     acciones que hay detrás). */
+  :where(html[data-claro]) .tarjeta:where(:not(.tarjeta-unidad)), :where(html[data-claro]) .clase-card {
+    background: rgba(255,255,255,.8); border-color: rgba(255,255,255,.95); }
+
+  /* ---------- Menús, avisos y modales ---------- */
+  :where(html[data-claro]) .planner-config-menu { border-radius: 16px; }
+  :where(html[data-claro]) .pcfg-item { border-radius: 10px; }
+  :where(html[data-claro]) .toast { border-radius: 14px; }
+  :where(html[data-claro]) .modal-fondo { background: rgba(38,24,92,.38); }
+  :where(html[data-claro]) .modal {
+    background: linear-gradient(160deg, #f1ecff, #fbf2fb); border-color: rgba(255,255,255,.8);
+    border-radius: 26px; }
+  :where(html[data-claro]) .modal-panel { border-radius: 21px; }
+
+  /* ---------- Planificador ---------- */
+  /* Bloque fijo de cabecera: cristal esmerilado (lo que pasa por debajo se
+     difumina). Las piezas fijas repetidas van opacas, sin desenfoque. */
+  :where(html[data-claro]) .planner-fija {
+    background: rgba(255,255,255,.72); backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%); }
+  :where(html[data-claro]) :is(.pl-esq, .centro-col-tit) { background: #f8f6ff; }
+  :where(html[data-claro]) .pl-esq { border-radius: 12px; }
+</style>

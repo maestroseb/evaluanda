@@ -1,0 +1,94 @@
+<!-- Estilo Cielo: siempre oscuro, con un fondo que sigue la hora del día (noche,
+     amanecer, mañana, mediodía, atardecer, anochecer). El <html> lleva
+     data-theme="dark" (reglas oscuras de estilos.html); los tonos del cielo
+     (--cielo-1, --cielo-2 y el acento --cielo-acc) los pone y actualiza
+     window.__cielo (ui.html) cada pocos minutos. Aquí, solo tokens y retoques. -->
+<link data-estilo-css rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
+<style data-estilo-css>
+/* ── Tokens: superficies opacas teñidas del cielo; el panel, translúcido ── */
+:root[data-estilo="cielo"]{color-scheme:dark;
+  --cielo-1:#11112a;--cielo-2:#2c294a;--cielo-acc:#aeb6e8;
+  --base-cielo:color-mix(in srgb,var(--cielo-1) 45%,#070912);
+  --acento:var(--cielo-acc);--acento-fuerte:color-mix(in srgb,var(--cielo-acc) 75%,#fff);
+  --acento-suave:color-mix(in srgb,var(--cielo-acc) 14%,transparent);--sobre-acento:#0b0d1a;
+  --bg:var(--base-cielo);--surface:color-mix(in srgb,var(--cielo-1) 55%,#0c0e1c);
+  --body-panel:rgba(7,9,20,.30);--lat-bg:transparent;--lat-hover:rgba(255,255,255,.07);
+  --activo-bg:rgba(255,255,255,.10);--chip-lat:rgba(255,255,255,.07);--fondo-2:color-mix(in srgb,var(--cielo-1) 50%,#161a2c);
+  --borde:rgba(255,255,255,.09);--borde-fuerte:rgba(255,255,255,.16);
+  --texto:#f1f2f8;--texto-2:#b9bdd2;--texto-3:#9599b2;
+  --peligro:#ff8a80;--peligro-bg:rgba(255,138,128,.14);--ok:#86e3a4;
+  --th-sticky-bg:color-mix(in srgb,var(--cielo-1) 60%,#0d1020);--fila-par:rgba(255,255,255,.025);--fila-hover:rgba(255,255,255,.06);
+  --u-num-bg:rgba(255,255,255,.08);--toast-bg:color-mix(in srgb,var(--cielo-1) 60%,#0c0e1c);--mezcla-clara:var(--surface);
+  --sombra-1:0 1px 0 rgba(255,255,255,.04);--sombra-activo:inset 0 0 0 1px var(--borde-fuerte);
+  --sombra-2:0 0 0 1px var(--borde),0 12px 30px rgba(0,0,0,.40);--sombra-3:0 0 0 1px var(--borde-fuerte),0 18px 40px rgba(0,0,0,.45);
+  --chrome-bg:color-mix(in srgb,var(--cielo-1) 70%,transparent);--chrome-bg-2:color-mix(in srgb,var(--cielo-1) 88%,transparent);
+  --radio:14px;
+  --g-top-bg:rgba(96,140,230,.22);--g-top-tx:#a9c6ff;--g-alta-bg:rgba(80,190,120,.20);--g-alta-tx:#9fe3b4;
+  --g-media-bg:rgba(220,190,90,.18);--g-media-tx:#ead08a;--g-baja-bg:rgba(230,150,90,.18);--g-baja-tx:#f0b88a;
+  --g-susp-bg:rgba(240,110,100,.20);--g-susp-tx:#ffaaa0;
+  --warn-bg:rgba(232,196,106,.10);--warn-bg-2:rgba(232,196,106,.16);--warn-chip-bg:rgba(232,196,106,.24);--warn-tx:#f0cf7c}
+
+/* ── El cielo: un degradado vertical que cambia con la hora (lento, sin saltos) ── */
+html[data-estilo="cielo"] body{background:linear-gradient(180deg,var(--cielo-1) 0%,var(--cielo-2) 100%) fixed;
+  background-color:var(--cielo-1)}
+.sidebar,.topbar{background:transparent}
+h1,.cabecera-hub h1,.modal h2{font-family:'Source Serif 4',Georgia,serif;letter-spacing:-.01em}
+::selection{background:color-mix(in srgb,var(--cielo-acc) 35%,transparent);color:#fff}
+
+/* Barra superior del móvil: del mismo color que el cielo de arriba (el cielo bajo el
+   velo del panel), opaca y sin el cristal saturado, que la teñía de otro azul */
+@media (max-width:699px){
+  html[data-estilo="cielo"] .topbar{background:color-mix(in srgb,var(--cielo-1) 70%,#070914);
+    -webkit-backdrop-filter:none;backdrop-filter:none}
+}
+/* ── Lateral, pestañas y botones: cristal sobre el cielo ── */
+/* El lateral va sobre el cielo sin velo: a mediodía, abajo, el cielo es más claro y
+   los textos secundarios necesitan más luz para leerse */
+html[data-estilo="cielo"] .sidebar{--texto-2:#dfe3ef;--texto-3:#c4c9db}
+.item-lat.activo,.tab.activo{color:var(--acento)}
+.avatar{background:linear-gradient(135deg,var(--cielo-acc),color-mix(in srgb,var(--cielo-acc) 40%,var(--cielo-2)))}
+.btn{background:rgba(255,255,255,.08);border-color:var(--borde-fuerte)}
+.btn.primario{background:var(--acento);color:var(--sobre-acento);border-color:transparent}
+@media (hover:hover){
+  .btn:hover{background:rgba(255,255,255,.14)}
+  .btn.primario:hover{background:var(--acento-fuerte)}
+}
+
+/* Texto oscuro sobre el acento (en la base es blanco, ilegible sobre un acento claro) */
+.sen-badge,.centro-filtros-badge,.centro-mes-cnt,#evid-fab.tiene,
+table.rejilla thead .esq .dado-cel:hover,.ini-demo{color:var(--sobre-acento)}
+.rt-body ul.rt-check>li[data-done="1"]::before,.rt-render ul.rt-check>li[data-done="1"]::before{color:var(--sobre-acento)}
+.pl-chip-cab[style*="--acento"]{color:var(--sobre-acento)}
+.pl-chip-cab[style*="--acento"] .pl-chip-sub,.pl-chip-cab[style*="--acento"] .pl-chip-grip,
+.pl-chip-cab[style*="--acento"] .pl-chip-obs{color:rgba(11,13,26,.72)}
+
+/* ── Vista de clase, cuaderno y resumen: el cielo se ve a través; solo lo que
+      se queda fijo al desplazar (cabecera y columnas de nombre) es opaco ── */
+.vista-clase-tinte{background:transparent}
+.vista-clase-tinte::before{background:radial-gradient(40% 140% at 10% 0%,color-mix(in srgb,var(--gA,var(--acento)) 18%,transparent),transparent 70%)}
+.rejilla-cont{background:rgba(8,10,24,.22);--surface:transparent} /* las celdas que pintan --surface, también translúcidas */
+html[data-estilo="cielo"]{--cielo-fijo:color-mix(in srgb,var(--cielo-1) 82%,#070912)}
+html[data-estilo="cielo"] table.rejilla thead th,
+html[data-estilo="cielo"] table.rejilla tbody tr td:is(.idx,.esq){background:var(--cielo-fijo)}
+html[data-estilo="cielo"] table.rejilla tbody tr:nth-child(odd) td:is(.idx,.esq){background:color-mix(in srgb,#fff 2.4%,var(--cielo-fijo))}
+html[data-estilo="cielo"] table.rejilla tbody tr:hover td:is(.idx,.esq){background:color-mix(in srgb,#fff 6%,var(--cielo-fijo))}
+/* Lo que se queda fijo encima del contenido al desplazar (índice de Ajustes,
+   cabeceras del planificador y del centro) y el lateral que se abre encima en
+   tableta: cristal teñido del cielo, que el texto de debajo no se monte. */
+html[data-estilo="cielo"] :is(.planner-fija,.pl-esq,.centro-col-tit,.aj-indice,.sidebar.abierta){
+  background:color-mix(in srgb,var(--cielo-1) 92%,transparent);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
+/* La NOTA, pegada a la derecha en escritorio: opaca (con su color de semáforo),
+   que las columnas que pasan por debajo no se transparenten */
+@media (min-width:821px){
+  html[data-estilo="cielo"] #rejilla-cont table.rejilla :is(th.nota,td.nota){background:var(--cielo-fijo);
+    --g-top-bg:color-mix(in srgb,#608ce6 22%,var(--cielo-fijo));--g-alta-bg:color-mix(in srgb,#50be78 20%,var(--cielo-fijo));
+    --g-media-bg:color-mix(in srgb,#dcbe5a 18%,var(--cielo-fijo));--g-baja-bg:color-mix(in srgb,#e6965a 18%,var(--cielo-fijo));
+    --g-susp-bg:color-mix(in srgb,#f06e64 20%,var(--cielo-fijo))}
+}
+/* ── Tarjetas, rejilla y avisos ── */
+.clase-card,.rejilla-cont{box-shadow:0 14px 36px rgba(0,0,0,.30)}
+table.rejilla td input{color:var(--texto)}
+.toast{border:1px solid var(--borde-fuerte);color:var(--texto)}
+.toast.error{background:#2a1618;border-color:rgba(255,138,128,.5);color:#ffb8b0}
+</style>

@@ -1,0 +1,99 @@
+<!-- Estilo Medianoche: siempre oscuro, técnico y nocturno. El <html> lleva
+     data-theme="dark" (se aplican las reglas oscuras de estilos.html) y aquí van
+     solo los tokens y retoques propios. Se incluye en <head> solo con este
+     estilo elegido (ver Code.gs). -->
+<link data-estilo-css rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style data-estilo-css>
+/* ── Tokens: casi negro, verde luminoso con un toque cian, bordes finos ── */
+:root[data-estilo="medianoche"]{color-scheme:dark;
+  --acento:#7cf29c;--acento-fuerte:#a3f7b9;--acento-suave:rgba(124,242,156,.12);--sobre-acento:#06120a;
+  --cian:#5ee1f5;--brillo:0 0 22px rgba(124,242,156,.32);
+  --bg:#0b0d12;--surface:#141821;--body-panel:#10131a;--lat-bg:#0b0d12;--lat-hover:#161b26;
+  --activo-bg:#1b2130;--chip-lat:#161b26;--fondo-2:#1b2130;
+  --borde:#222838;--borde-fuerte:#2d3447;--texto:#eef1f7;--texto-2:#9aa3b5;--texto-3:#858ea3;
+  --peligro:#ff7a70;--peligro-bg:rgba(255,122,112,.12);--ok:#7cf29c;
+  --th-sticky-bg:#151a24;--fila-par:#12161e;--fila-hover:#1a2030;--u-num-bg:#1b2130;
+  --toast-bg:#141821;--mezcla-clara:#141821;
+  --sombra-1:0 1px 0 rgba(255,255,255,.03);--sombra-activo:inset 0 0 0 1px #2d3447;
+  --sombra-2:0 0 0 1px #222838,0 12px 30px rgba(0,0,0,.55);--sombra-3:0 0 0 1px #2d3447,0 18px 40px rgba(0,0,0,.6);
+  --sombra-primario:var(--brillo);--chrome-bg:rgba(11,13,18,.82);--chrome-bg-2:rgba(11,13,18,.94);--radio:14px;
+  /* Semáforo de notas: fondos hundidos y tinta apagada, que no deslumbre */
+  --g-top-bg:#13233f;--g-top-tx:#8fb8f5;--g-alta-bg:#11291c;--g-alta-tx:#86d9a0;
+  --g-media-bg:#2b2612;--g-media-tx:#dcc27a;--g-baja-bg:#2e1f12;--g-baja-tx:#e0a878;
+  --g-susp-bg:#321816;--g-susp-tx:#f09a8f;
+  --warn-bg:#1f1b0e;--warn-bg-2:#29230f;--warn-chip-bg:#3a3012;--warn-tx:#e8c46a}
+
+/* ── Base ── */
+body{font-family:'Space Grotesk',Inter,sans-serif}
+.cabecera-hub h1{font-weight:700;letter-spacing:-.04em}
+::selection{background:rgba(124,242,156,.28);color:#fff}
+
+/* ── Barra lateral, perfil y barra inferior (móvil) ── */
+.item-lat.activo{color:var(--acento)}
+.avatar{background:linear-gradient(135deg,var(--acento),var(--cian))}
+.tab.activo{color:var(--acento)}
+
+/* ── Botones: planos con borde fino; el primario brilla ── */
+.btn{background:var(--activo-bg)}
+@media (hover:hover){
+  .btn:hover{background:#212838;border-color:#3a4358}
+  .btn.primario:hover{box-shadow:0 0 30px rgba(124,242,156,.5)}
+  .btn-info:hover{color:var(--sobre-acento)}
+}
+
+/* Texto oscuro sobre el acento (en la base es blanco, ilegible sobre verde) */
+.sen-badge,.centro-filtros-badge,.centro-mes-cnt,#evid-fab.tiene,
+table.rejilla thead .esq .dado-cel:hover{color:var(--sobre-acento)}
+.rt-body ul.rt-check>li[data-done="1"]::before,.rt-render ul.rt-check>li[data-done="1"]::before{color:var(--sobre-acento)}
+.ini-demo{color:var(--sobre-acento)}
+
+/* ── Tarjetas de clase y grupo: cada clase brilla con su color ── */
+:is(.clase-card-ico,.cl-ico){box-shadow:0 0 18px color-mix(in srgb,var(--cc,var(--acento)) 55%,transparent)}
+.clase-card.cc-ahora{box-shadow:0 0 0 1px color-mix(in srgb,var(--cc,var(--acento)) 45%,transparent),0 0 28px -6px color-mix(in srgb,var(--cc,var(--acento)) 55%,transparent)}
+@media (hover:hover){
+  .clase-card:hover{border-color:color-mix(in srgb,var(--cc,var(--acento)) 55%,var(--borde-fuerte));box-shadow:0 0 0 1px color-mix(in srgb,var(--cc,var(--acento)) 30%,transparent),0 14px 34px rgba(0,0,0,.55)}
+}
+
+/* ── Vista de clase / cuaderno / resumen: el color de la clase como un
+      resplandor sobre negro (no un bloque de color) ── */
+.vista-clase-tinte::before{background:
+  linear-gradient(90deg,var(--cc,var(--acento)),transparent 75%) top left/100% 2px no-repeat,
+  radial-gradient(1100px 400px at 6% -60px,color-mix(in srgb,var(--cc,var(--acento)) 50%,transparent),transparent 70%),
+  radial-gradient(900px 340px at 100% -80px,color-mix(in srgb,var(--cc,var(--acento)) 28%,transparent),transparent 70%)}
+.vista-clase-tinte .cabecera-clase .clase-ico,.vista-clase-tinte .cabecera-rejilla .clase-ico{
+  background:var(--cc,var(--acento));border:0;box-shadow:0 0 24px color-mix(in srgb,var(--cc,var(--acento)) 60%,transparent)}
+.vista-clase-tinte .clase-ico svg{stroke:var(--cc-txt,#fff)}
+.vista-clase-tinte .volver-icono,
+.vista-clase-tinte .acciones-unidad>.btn,.vista-clase-tinte .acciones-unidad .grupo-btn>.btn,
+.vista-clase-tinte .acciones-unidad .grupo-btn>.btn-info,.vista-clase-tinte .acciones-unidad .resumen-uds-wrap>.btn{
+  background:rgba(11,13,18,.55);border:1px solid color-mix(in srgb,var(--cc,var(--acento)) 38%,var(--borde-fuerte));color:var(--texto);box-shadow:none}
+@media (hover:hover){
+  .vista-clase-tinte .volver-icono:hover,
+  .vista-clase-tinte .acciones-unidad>.btn:hover,.vista-clase-tinte .acciones-unidad .grupo-btn>.btn:hover,
+  .vista-clase-tinte .acciones-unidad .grupo-btn>.btn-info:hover,.vista-clase-tinte .acciones-unidad .resumen-uds-wrap>.btn:hover{
+    background:color-mix(in srgb,var(--cc,var(--acento)) 16%,var(--bg));border-color:var(--cc,var(--acento));color:#fff}
+}
+/* Acción principal (Resumen, Nueva unidad/actividad): pastilla del color de la clase que brilla */
+#vista-evaluacion .btn.primario,#vista-unidad .btn.primario{background:var(--cc,var(--acento));color:var(--cc-txt,var(--sobre-acento));
+  box-shadow:0 0 22px color-mix(in srgb,var(--cc,var(--acento)) 45%,transparent)}
+@media (hover:hover){
+  #vista-evaluacion .btn.primario:hover,#vista-unidad .btn.primario:hover{background:var(--cc,var(--acento));filter:brightness(1.1)}
+}
+#vista-unidad .btn-split .btn.primario.btn-split-extra{border-left-color:rgba(0,0,0,.25)}
+
+/* ── Rejilla (cuaderno) y resumen: cabeceras sobrias; NOTA/FINAL brillan en el color de la clase ── */
+.vista-clase-tinte .rejilla-cont{box-shadow:0 18px 44px rgba(0,0,0,.55)}
+table.rejilla td input{color:var(--texto)}table.rejilla td input:is(:hover,:focus){background:var(--bg)}
+table.rejilla th.nota{text-shadow:0 0 10px color-mix(in srgb,var(--cc,var(--acento)) 60%,transparent)}
+
+/* ── Planificador: las reuniones/avisos sin color usan el acento → tinta oscura ── */
+.pl-chip-cab[style*="--acento"]{color:var(--sobre-acento)}
+.pl-chip-cab[style*="--acento"] .pl-chip-sub,.pl-chip-cab[style*="--acento"] .pl-chip-grip,
+.pl-chip-cab[style*="--acento"] .pl-chip-obs{color:rgba(6,18,10,.72)}
+
+/* ── Menús, avisos y modales ── */
+.planner-config-menu{border-color:var(--borde-fuerte)}
+.toast{border:1px solid var(--borde-fuerte);color:var(--texto)}
+.toast.toast-ok{background:var(--toast-bg);border-color:rgba(124,242,156,.45);color:var(--acento);box-shadow:var(--sombra-2),var(--brillo)}
+.toast.error{background:#2a1414;border-color:rgba(255,122,112,.5);color:#ffb3ab}
+</style>

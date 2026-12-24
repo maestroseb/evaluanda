@@ -1,0 +1,121 @@
+<!-- Estilo Bento: alegre y desenfadado (pensado para Primaria). Menú y barra
+     superior azul noche con el activo en naranja, cuerpo crema, tarjetas muy
+     redondeadas teñidas del color de su clase y botones «de tecla». Solo en
+     modo claro (todo bajo html[data-claro]); en oscuro queda el oscuro base.
+     Se incluye en <head> solo con este estilo elegido (ver Code.gs). -->
+<link data-estilo-css rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap">
+<style data-estilo-css>
+/* ── Tokens. Naranja de relleno (--acento) algo más hondo que el de marca para
+   que el texto blanco encima se lea; --acento-fuerte es el naranja de TEXTO. */
+html[data-claro]{--acento:#f25a24;--acento-fuerte:#c2410c;--acento-suave:#ffeee7;
+  --bg:#fff7f0;--body-panel:#fff7f0;--surface:#fff;--borde:#f3e4d8;--borde-fuerte:#ecd5c3;
+  --texto:#1d1f33;--texto-2:#5b5d78;--texto-3:#6e7190;--radio:24px;
+  --lat-bg:#1d1f33;--activo-bg:var(--acento);--chip-lat:#f6e7da;--fondo-2:#f6e7da;
+  --fila-par:#fffaf5;--fila-hover:#fff1e8;--th-sticky-bg:#fdf1e7;--u-num-bg:#fdeee3;--toast-bg:#1d1f33;
+  --u-cara-borde:var(--borde);--u-back-bg:#fdf0e6;--u-back-borde:var(--borde);
+  --sombra-1:0 3px 0 rgba(29,31,51,.07);--sombra-2:0 12px 28px rgba(29,31,51,.14);
+  --sombra-3:0 6px 0 rgba(29,31,51,.07),0 18px 36px rgba(29,31,51,.14);
+  --sombra-activo:0 3px 0 #b83a0d;--sombra-primario:0 4px 0 #b83a0d}
+html[data-claro] body{font-family:'Nunito',Inter,sans-serif}
+
+/* ── Azul noche: lateral, barra superior y tab bar. Sus tokens se reajustan
+   dentro para que todo lo que llevan (curso, avisos, perfil) sea
+   claro sobre oscuro; el desplegable de curso vuelve a los tokens claros. */
+html[data-claro] :is(.sidebar,.topbar,.tabbar){--texto:#fff;--texto-2:#c9cbe0;--texto-3:#9a9cbb;
+  --borde:#2f3250;--borde-fuerte:#3d4066;--bg:#2a2d47;--surface:#33365a;--chip-lat:#2a2d47;
+  --lat-hover:#2f3252;--acento-fuerte:#ff9a73}
+html[data-claro] .curso2-menu{--texto:#1d1f33;--texto-2:#5b5d78;--texto-3:#6e7190;--borde:#f3e4d8;
+  --borde-fuerte:#ecd5c3;--bg:#fff7f0;--surface:#fff;--acento-fuerte:#c2410c;--acento-suave:#ffeee7}
+html[data-claro] .topbar{background:var(--lat-bg)}
+html[data-claro] .avatar:not(.con-foto){background:linear-gradient(135deg,#ff6b3d,#ffb23d)}
+html[data-claro] .item-lat{font-weight:700}
+html[data-claro] .item-lat.activo{color:#fff}
+html[data-claro] :is(.menu-pill,.sidebar.colapsada .item-lat.activo)::before{content:none}
+html[data-claro] main{border:0}
+/* Tab bar (móvil): opaca y con la pestaña activa en pastilla naranja. */
+html[data-claro] .tabbar{background:var(--lat-bg);border-top:0;box-shadow:none}
+html[data-claro] .tab.activo{color:#fff}
+html[data-claro] .tabbar .seg-pill{background:var(--acento);box-shadow:var(--sombra-activo)}
+
+/* ── Títulos */
+html[data-claro] h1{font-weight:900;letter-spacing:-.03em}
+html[data-claro] .modal h2{font-weight:800}
+
+/* ── Botones «de tecla»: sombra sólida debajo que se hunde al pulsar. */
+html[data-claro] .btn{border-radius:14px;border-width:2px;font-weight:800;box-shadow:0 3px 0 var(--borde-fuerte)}
+html[data-claro] .btn.primario{box-shadow:var(--sombra-primario)}
+html[data-claro] .btn:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--borde-fuerte)}
+html[data-claro] .btn.primario:active:not(:disabled){box-shadow:0 1px 0 #b83a0d}
+html[data-claro] #modal-cancelar{box-shadow:none}
+/* Botones fantasma dentro de una pastilla (deshacer/rehacer/ajustes de la rejilla,
+   flechas de fecha del planificador) o sueltos sobre una tarjeta (acciones de la
+   unidad planificada): sin tecla propia, que pintaba una media luna bajo cada uno.
+   La tecla la lleva la pastilla; al pulsar, el «encoger» base. */
+html[data-claro] :is(.vista-clase-tinte .acciones-unidad .iconos-unidad .grupo-btn>.btn,.pl-navpill .btn-icono,.pl-uni-acc .btn),
+html[data-claro] :is(.vista-clase-tinte .acciones-unidad .iconos-unidad .grupo-btn>.btn,.pl-navpill .btn-icono,.pl-uni-acc .btn):active:not(:disabled){box-shadow:none}
+html[data-claro] :is(.vista-clase-tinte .acciones-unidad .iconos-unidad .grupo-btn>.btn,.pl-navpill .btn-icono,.pl-uni-acc .btn):active:not(:disabled){transform:scale(.95)}
+html[data-claro] .pl-navpill{border-width:2px;box-shadow:0 3px 0 var(--borde-fuerte)}
+html[data-claro] .vista-clase-tinte .acciones-unidad .iconos-unidad{border-width:2px;
+  box-shadow:0 3px 0 color-mix(in srgb,var(--gA,var(--acento)) 35%,transparent)}
+/* Conmutadores segmentados: más redondos, activo en naranja de texto. */
+html[data-claro] .planner-modos{border-radius:16px}
+html[data-claro] .planner-modos .seg-pill,html[data-claro] .planner-modo{border-radius:12px}
+html[data-claro] :is(.planner-modo,.pcfg-opt).activo{color:var(--acento-fuerte)}
+html[data-claro] .seg-toggle .seg-btn{font-weight:800}
+
+/* ── Tarjetas teñidas del color de su clase / grupo, sin borde. */
+html[data-claro] .tarjetas{gap:20px}
+html[data-claro] .clase-card{border:0;background:color-mix(in srgb,var(--cc,var(--acento)) 12%,#fff);
+  box-shadow:0 5px 0 color-mix(in srgb,var(--cc,var(--acento)) 24%,#fff)}
+@media (hover:hover){html[data-claro] .clase-card:hover{
+  box-shadow:0 8px 0 color-mix(in srgb,var(--cc,var(--acento)) 30%,#fff)}}
+/* La de ahora: más teñida, con un anillo de su color sobre la tecla. */
+html[data-claro] .clase-card.cc-ahora{background:color-mix(in srgb,var(--cc,var(--acento)) 22%,#fff);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--cc,var(--acento)) 42%,#fff),0 7px 0 color-mix(in srgb,var(--cc,var(--acento)) 36%,#fff)}
+html[data-claro] .cc-nom{font-weight:900;letter-spacing:-.03em}
+html[data-claro] :is(.clase-card-ico,.cl-ico){transform:rotate(-4deg)}
+html[data-claro] .cc-grip{color:color-mix(in srgb,var(--texto) 55%,transparent)}
+/* Unidades como sus botones «de tecla»: sombra sólida (sin difuminar) en el tono
+   de la clase; al pasar crece y al pulsar la tarjeta baja sobre ella. */
+html[data-claro] #lista-unidades{--u-cara-borde:color-mix(in srgb,var(--cc,var(--acento)) 22%,#fff)}
+html[data-claro] #lista-unidades .tarjeta-unidad{border-width:2px}
+html[data-claro] #lista-unidades .u-wrap{--u-tecla:color-mix(in srgb,var(--cc,var(--acento)) 45%,#fff);
+  --u-sombra:0 4px 0 var(--u-tecla);--u-sombra-alza:0 7px 0 var(--u-tecla);--u-sombra-hunde:0 1px 0 var(--u-tecla);
+  --u-alza:translateY(-3px);--u-hunde:translateY(3px)}
+html[data-claro] .cc-al{color:var(--texto)}
+/* Nunito a 600 apenas se distingue del texto normal: los títulos (columnas de la
+   rejilla, carpetas y unidades) van en 800 para que destaquen como en el resto. */
+html[data-claro] :is(table.rejilla th.act .act-nom,table.rejilla .carpeta-nom,.tarjeta-unidad .u-nom,.vista-clase-tinte>.cabecera-seccion>h2){font-weight:800}
+/* Papelera: sin franja lateral (su color gris viene en línea, de ahí el !important). */
+html[data-claro] .tarjeta-color{border-left:1px solid var(--borde)!important}
+/* Planificador: sesiones y huecos también redondeados. */
+html[data-claro] :is(.pl-chip,.pl-celda,.pl-celda-nueva,.pl-celda-nolect,.pl-celda-sinclase,.pl-hueco,.pl-mes-dia){border-radius:12px}
+html[data-claro] .vacio{border-width:2px;color:var(--texto-2);font-weight:600}
+html[data-claro] :is(.pl-chip-tit,.pl-chip-pastilla){font-weight:800}
+
+/* ── Vistas de una clase: los botones conservan la «tecla» sobre el pastel
+   (el cristal de la cabecera la quitaba) y el destacado se hunde en el tono
+   oscuro de su clase. El icono, ladeado como en las tarjetas. */
+html[data-claro] .vista-clase-tinte :is(.volver-icono,.acciones-unidad>.btn,.acciones-unidad .grupo-btn>.btn,.acciones-unidad .grupo-btn>.btn-info,.acciones-unidad .resumen-uds-wrap>.btn){
+  border-width:2px;box-shadow:0 3px 0 color-mix(in srgb,var(--gA,var(--acento)) 35%,transparent)}
+/* …y se hunden al pulsar como el resto (su sombra pesaba más que la de .btn:active
+   y solo bajaban, sin aplastar la tecla). */
+html[data-claro] .vista-clase-tinte :is(.volver-icono,.acciones-unidad>.btn,.acciones-unidad .grupo-btn>.btn,.acciones-unidad .grupo-btn>.btn-info,.acciones-unidad .resumen-uds-wrap>.btn):active:not(:disabled){
+  transform:translateY(2px);box-shadow:0 1px 0 color-mix(in srgb,var(--gA,var(--acento)) 35%,transparent)}
+html[data-claro] :is(#vista-evaluacion,#vista-unidad) .btn.primario{box-shadow:0 4px 0 color-mix(in srgb,var(--cc,var(--acento)) 65%,#000)}
+html[data-claro] :is(#vista-evaluacion,#vista-unidad) .btn.primario:active:not(:disabled){box-shadow:0 1px 0 color-mix(in srgb,var(--cc,var(--acento)) 65%,#000)}
+html[data-claro] .vista-clase-tinte .clase-ico{border-radius:14px;transform:rotate(-4deg)}
+/* Pestañas de clases abiertas: rótulo en Nunito gruesa y cristal algo más
+   teñido, como las tarjetas de clase. */
+html[data-claro] .pc-tab{font-weight:800;--tab-a:32%}
+
+/* ── Notas: pósit muy redondeado. */
+html[data-claro] .notas{border-radius:24px}
+html[data-claro] :is(.notas-tit,.notas-pest-b){font-weight:800}
+
+/* ── Modales y avisos */
+html[data-claro] .modal{border-radius:28px}
+html[data-claro] .modal:not(.modal-xancho) .modal-panel{border-radius:22px}
+/* Aro crema: el aviso azul noche se despega también sobre la tab bar (móvil). */
+html[data-claro] .toast{border-radius:16px;font-weight:700;box-shadow:0 0 0 2px var(--bg),var(--sombra-2)}
+</style>

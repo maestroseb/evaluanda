@@ -1,0 +1,17 @@
+node_modules/
+.DS_Store
+__pycache__/
+# Datos de tu instalación y lo que genera el instalador.
+instalacion.json
+.construido/
+.clasp.json
+.clasprc.json
+mcp-api.html
+mcp-version.html
+docs/mcp/servidor/herramientas.json
+Despliegue.gs
+# Maqueta local: datos y capturas.
+tools/maqueta/db.json
+tools/maqueta/*/
+!tools/maqueta/pruebas/
+tools/maqueta/*.png

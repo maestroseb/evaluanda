@@ -1,0 +1,17 @@
+{
+  "name": "evaluanda-mcp",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Servidor MCP para planificar en Evaluanda conversando con una IA",
+  "main": "index.js",
+  "scripts": {
+    "comprobar": "node comprobar.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0"
+  }
+}

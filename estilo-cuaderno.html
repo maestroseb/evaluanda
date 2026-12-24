@@ -1,0 +1,165 @@
+<!-- Estilo Cuaderno: papel crema, titulares con serif y trazos de tinta (solo en modo claro).
+     Se incluye en <head> solo con este estilo elegido (ver Code.gs). -->
+<link data-estilo-css rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=DM+Sans:wght@400;500;600;700&display=swap">
+<style data-estilo-css>
+/* ---- Tokens: papel crema, tinta casi negra y acento terracota ---- */
+html[data-claro]{--tinta:#1f1b16;--trazo:1.5px solid var(--tinta);
+ --acento:#c94a2f;--acento-fuerte:#bf4529;--acento-suave:#fbe9e2;--peligro:#b3261e;--peligro-bg:#fbe4df;
+ --bg:#f5efe6;--surface:#fffdf9;--lat-bg:#f5efe6;--body-panel:#fbf7f0;--activo-bg:var(--tinta);--lat-hover:#ece4d7;--chip-lat:#ece4d7;
+ --borde:#e7ddcd;--borde-fuerte:#d9ccb7;--texto:#1f1b16;--texto-2:#6f6456;--texto-3:#776b59;
+ --fila-par:#f8f2e8;--fila-hover:#f6eee1;--u-num-bg:#f1e9dc;--th-sticky-bg:#f3ecdf;
+ --u-cara-bg:var(--surface);--u-cara-borde:var(--tinta);--u-back-bg:#efe6d6;
+ --chrome-bg-2:rgba(245,239,230,.96);--toast-bg:var(--tinta);--mezcla-clara:#fffdf9;
+ --radio:6px;--sombra-1:none;--sombra-activo:none;--sombra-2:4px 4px 0 var(--tinta);--sombra-3:5px 5px 0 var(--tinta)}
+
+/* ---- Tipografía: DM Sans para leer, Fraunces para titulares ---- */
+html[data-claro] body{font-family:'DM Sans',Inter,sans-serif}
+html[data-claro] :is(h1,.cc-nom,.curso2-app,.topbar-marca,.modal h2){font-family:'Fraunces',serif}
+html[data-claro] h1{font-weight:800;letter-spacing:-.02em}
+html[data-claro] .cabecera-hub h1{font-size:34px;letter-spacing:-.025em}
+html[data-claro] :is(.cabecera-rejilla,.cabecera-clase) h1{font-size:26px;line-height:1.1}
+html[data-claro] .modal h2{font-weight:600;font-size:20px;letter-spacing:-.01em}
+
+/* ---- Marca, menú lateral y tab bar (móvil) ---- */
+html[data-claro] :is(.curso2-app,.topbar-marca){color:var(--tinta);letter-spacing:-.01em}
+html[data-claro] .avatar:not(.con-foto){background:var(--acento)}
+html[data-claro] .marca-icono{border-radius:6px}
+html[data-claro] .menu-pill{border-radius:6px}
+html[data-claro] :is(.item-lat.activo,.sidebar.menu-fluid .item-lat.activo){color:var(--surface)}
+html[data-claro] .item-lat.activo .item-ico{stroke:var(--surface)}
+html[data-claro] .tab.activo{color:var(--surface)}
+html[data-claro] .tabbar .seg-pill{background:var(--tinta);border-radius:8px}
+
+/* ---- Cabecera de pantalla principal: regla de tinta ---- */
+html[data-claro] .cabecera-hub{border-bottom:2px solid var(--tinta)}
+html[data-claro] .planner-fija .cabecera-hub{border-bottom:0}
+html[data-claro] .planner-fija{border-bottom:var(--trazo)}
+
+/* ---- Botones: trazo de tinta; al pasar, sombra sólida desplazada ---- */
+html[data-claro] .btn{border:var(--trazo);border-radius:6px;box-shadow:none}
+html[data-claro] .btn.peligro{background:var(--surface)}
+html[data-claro] .btn.oscuro{background:var(--tinta);color:var(--surface)}
+html[data-claro] #modal-cancelar{border-color:transparent}
+@media (hover:hover){
+ html[data-claro] .btn:not(:disabled,#modal-cancelar):hover{transform:translate(-2px,-2px);box-shadow:3px 3px 0 var(--tinta);border-color:var(--tinta)}
+ html[data-claro] .btn.primario:not(:disabled):hover{background:var(--acento-fuerte)}
+}
+/* Al pulsar, se aplasta sobre el papel. Mismo peso que el :hover de arriba (el #id de su
+   :not cuenta), y va después: si no, el :hover ganaba y el botón no reaccionaba al pulsar. */
+html[data-claro] .btn:not(:disabled,#modal-cancelar):active{transform:none;box-shadow:none}
+html[data-claro] :is(.volver-icono,.clase-ico){border-radius:6px}
+
+/* ---- Controles segmentados (agrupar clases, modos del planificador) ---- */
+html[data-claro] :is(.seg-toggle,.planner-modos,.ses-tipo-seg){background:var(--chip-lat);border-radius:8px}
+html[data-claro] :is(.seg-toggle .seg-pill,.planner-modos .seg-pill,.seg-toggle .seg-btn.activo,.planner-modo.activo){background:var(--surface);border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--tinta)}
+html[data-claro] :is(.seg-toggle .seg-btn,.planner-modo){border-radius:6px}
+html[data-claro] :is(.seg-toggle .seg-btn.activo,.planner-modo.activo){color:var(--tinta)}
+
+/* ---- Tarjetas: papel con trazo; al pasar se levantan con sombra sólida ---- */
+html[data-claro] :is(.tarjeta,.clase-card,.tarjeta-crit,.centro-card,.cabecera-clase){border:var(--trazo)}
+html[data-claro] .tarjeta-color{border-left-width:5px}
+@media (hover:hover){
+ html[data-claro] :is(.tarjeta:not(.tarjeta-unidad),.clase-card,.tarjeta-crit,.centro-card):hover{transform:translate(-3px,-3px);border-color:var(--tinta)}
+}
+/* Clase: papel con trazo; el color, en una franja plana arriba (oscurecida un
+   punto, como la de «Ahora») y en el sello redondo del icono. La de ahora se
+   destaca con la sombra sólida de su color. */
+html[data-claro] :is(.clase-card,.gr-cl,.cl-hero){--banda:color-mix(in srgb,var(--cc,var(--acento)) 84%,var(--tinta))}
+html[data-claro] :is(.clase-card,.gr-cl)::after{content:'';position:absolute;top:0;left:0;right:0;height:7px;background:var(--banda);border-bottom:var(--trazo);pointer-events:none}
+html[data-claro] .gr-cl::after{height:5px}
+html[data-claro] .clase-card{padding-top:24px}
+html[data-claro] .cc-grip{top:-15px}
+html[data-claro] .cc-nom{font-weight:700;letter-spacing:-.02em}
+html[data-claro] :is(.clase-card-ico,.cl-ico){background:var(--banda);border:var(--trazo);border-radius:50%;box-shadow:none}
+html[data-claro] .cc-pie{padding-top:12px;border-top:1.5px dashed var(--borde-fuerte)}
+html[data-claro] .clase-card.cc-ahora{background:color-mix(in srgb,var(--cc,var(--acento)) 7%,var(--surface));box-shadow:4px 4px 0 var(--banda)}
+html[data-claro] .gr-cl{overflow:hidden;border:var(--trazo);box-shadow:none;padding-top:14px}
+/* Clases · «Hoy primero»: papel con trazo; la de ahora lleva la franja de su clase. */
+html[data-claro] :is(.cl-hero,.cl-dia,.cl-inv){border:var(--trazo);box-shadow:none}
+html[data-claro] .cl-hero{border-top:10px solid var(--banda)}
+html[data-claro] .cl-hero::before{content:none}
+html[data-claro] .cl-bienvenida h2{font-family:'Fraunces',serif;font-weight:800}
+html[data-claro] .cl-hero-nom .cc-nom{font-weight:800}
+html[data-claro] .cl-plan{background:var(--fila-par);border:1.5px dashed var(--borde-fuerte)}
+/* Unidad y rúbrica (dos capas): ambas con trazo; la baldosa entera se levanta. */
+html[data-claro] .u-wrap{border-radius:var(--radio);transition:transform .14s ease,box-shadow .14s ease}
+html[data-claro] .u-back{inset:0;border-radius:var(--radio);box-shadow:inset 0 0 0 1.5px var(--tinta)}
+html[data-claro] .tarjeta-unidad{border-width:1.5px}
+@media (hover:hover){html[data-claro] .u-wrap:not(.arrastrando):hover{transform:translate(-3px,-3px);box-shadow:var(--sombra-3)}}
+/* Unidades como botón: salta en diagonal y, al pulsar, se aplasta sobre su sombra de tinta. */
+html[data-claro] #lista-unidades .u-wrap{--u-alza:translate(-3px,-3px);--u-hunde:translate(3px,3px);--u-sombra-hunde:none}
+html[data-claro] .u-num{border-radius:4px}
+html[data-claro] .vacio{border:1.5px dashed var(--borde-fuerte)}
+
+/* ---- Vistas de una clase: franja de color plano tras la cabecera ----
+   Sustituye a las manchas pastel: la cabecera se sangra a los bordes, lleva el
+   color de la clase oscurecido un punto con tinta (--banda, como la cabecera de
+   las tarjetas de clase) para que el blanco se lea, y cierra con un trazo. */
+html[data-claro] .vista-clase-tinte{--sangra-y:22px;--sangra-x:24px;--banda:color-mix(in srgb,var(--cc,var(--acento)) 84%,var(--tinta))}
+html[data-claro] .vista-clase-tinte::before{content:none}
+html[data-claro] .vista-clase-tinte>:is(.cabecera-clase,.cabecera-rejilla){--cc-tit:#fff;background:var(--banda);border:0;border-bottom:var(--trazo);border-radius:0;
+ margin:calc(-1 * var(--sangra-y)) calc(-1 * var(--sangra-x)) 14px;padding:var(--sangra-y) var(--sangra-x) 14px}
+html[data-claro] .vista-clase-tinte :is(.cabecera-clase,.cabecera-rejilla) .clase-ico{background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.6);box-shadow:none;color:#fff}
+html[data-claro] .vista-clase-tinte :is(.cabecera-clase,.cabecera-rejilla) .clase-ico svg{stroke:#fff}
+/* Botones sobre el color: contorno blanco; los primarios, pastilla de papel. */
+html[data-claro] .vista-clase-tinte :is(.volver-icono,.acciones-unidad>.btn,.acciones-unidad .grupo-btn>.btn,.acciones-unidad .resumen-uds-wrap>.btn):not(.primario){background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.7);box-shadow:none}
+html[data-claro] :is(#vista-evaluacion,#vista-unidad) .btn.primario{background:var(--surface);color:var(--banda);border:var(--trazo);box-shadow:none}
+@media (hover:hover){
+ html[data-claro] .vista-clase-tinte :is(.volver-icono,.acciones-unidad>.btn,.acciones-unidad .grupo-btn>.btn,.acciones-unidad .resumen-uds-wrap>.btn):not(.primario):hover{background:rgba(255,255,255,.24);border-color:#fff;box-shadow:3px 3px 0 var(--tinta)}
+ html[data-claro] :is(#vista-evaluacion,#vista-unidad) .btn.primario:hover{background:#fff;filter:none}
+}
+html[data-claro] #vista-unidad .btn-split .btn.primario.btn-split-extra{border-left:var(--trazo)}
+/* Lo que queda debajo de la franja (título «Unidades» y su botón) va sobre el papel. */
+html[data-claro] .vista-clase-tinte>.cabecera-seccion>h2{color:var(--texto);font-family:'Fraunces',serif;font-size:19px}
+html[data-claro] #vista-evaluacion .cabecera-seccion .btn.primario{background:var(--banda);color:#fff}
+/* Pestañas de clases abiertas: fichas de papel con trazo de tinta y esquinas
+   casi rectas (sin la diagonal de cristal). La activa es de la franja de su clase. */
+html[data-claro] .pestanas-clase{box-shadow:inset 0 -1.5px 0 var(--tinta);padding:8px 24px 0}
+html[data-claro] .pc-tab{margin-right:4px;padding:0 14px;min-width:0;border:var(--trazo);border-bottom:0;border-radius:6px 6px 0 0;
+ background:color-mix(in srgb,var(--tg) 16%,transparent)}
+html[data-claro] .pc-tab::before{content:none}
+@media (hover:hover){html[data-claro] .pc-tab:not(.activo):hover{background:color-mix(in srgb,var(--tg) 30%,transparent)}}
+html[data-claro] .pc-tab.activo{background:color-mix(in srgb,var(--tc,var(--acento)) 84%,var(--tinta));color:#fff}
+html[data-claro] .pc-tab.activo .pc-tab-dot{box-shadow:0 0 0 1.5px #fff}
+html[data-claro] .pc-tab-todas.activo{background:var(--bg);color:var(--texto)}
+@media (max-width:820px){html[data-claro] .vista-clase-tinte{--sangra-y:16px;--sangra-x:16px}html[data-claro] .cabecera-hub h1{font-size:27px}}
+
+/* ---- Notas: pósit de papel con trazo de tinta y sombra sólida ---- */
+html[data-claro] .notas{border-radius:8px;box-shadow:0 0 0 1.5px var(--tinta),6px 6px 0 var(--tinta)}
+html[data-claro] :is(.notas-tb,.notas-pest-b){border-radius:6px}
+
+/* ---- Rejilla (cuaderno) y resumen: un solo marco de tinta y líneas suaves dentro ---- */
+html[data-claro] .rejilla-cont{border:var(--trazo)}
+html[data-claro] .vista-clase-tinte .rejilla-cont{box-shadow:var(--sombra-2)}
+html[data-claro] table.rejilla thead th:not(.carpeta-cab){border-bottom:var(--trazo)}
+html[data-claro] table.rejilla{font-variant-numeric:tabular-nums}
+
+/* ---- Planificador (mes): el día de hoy, recuadrado en tinta ---- */
+html[data-claro] .pl-mes-dia.pl-hoy{border:var(--trazo);color:var(--texto)}
+html[data-claro] .pl-mes-dia.pl-hoy .pl-mes-num{font-weight:700}
+
+/* ---- Menús desplegables, botones flotantes y avisos ---- */
+html[data-claro] :is(.planner-config-menu,.mas-pop-panel,.curso2-menu,.pop-nivel,.act-color .swatches-pop){border:var(--trazo);border-radius:8px}
+html[data-claro] .fab-sinconex{border:var(--trazo)}
+html[data-claro] #evid-fab{box-shadow:2px 2px 0 var(--tinta)}
+html[data-claro] :is(.pcfg-item,#resumen-ver-menu .check,#resumen-inf-menu .check){border-radius:5px}
+@media (hover:hover){html[data-claro] :is(.pcfg-item,#resumen-ver-menu .check,#resumen-inf-menu .check):hover{background:var(--chip-lat)}}
+html[data-claro] .toast{border-radius:6px;box-shadow:4px 4px 0 var(--acento)}
+html[data-claro] .toast.error{box-shadow:4px 4px 0 var(--tinta)}
+
+/* ---- Modales: hoja de papel con trazo y sombra sólida ---- */
+html[data-claro] .modal-fondo{background:rgba(31,27,22,.5);backdrop-filter:none}
+html[data-claro] .modal{border:var(--trazo);border-radius:10px;box-shadow:8px 8px 0 var(--tinta)}
+html[data-claro] .modal-panel{border-radius:6px;box-shadow:none}
+html[data-claro] .sorteo-card{border:var(--trazo);border-radius:10px}
+html[data-claro] :is(.modal,.ses-form) :is(input:not([type=checkbox],[type=radio]),select,textarea){border-radius:6px;box-shadow:none}
+html[data-claro] :is(.modal,.ses-form) :is(input:not([type=checkbox],[type=radio]),select,textarea):focus{border-color:var(--tinta);box-shadow:0 0 0 3px var(--acento-suave)}
+html[data-claro] .modal-xancho .modal-cab{border-bottom:var(--trazo)}
+/* Ajustes › Tema: la parte clara de las muestras enseña el papel de este estilo. */
+html[data-claro] .tema-vista-light{background:var(--surface)}
+html[data-claro] .tema-vista-light :is(.tvi-barra,.tvi-btn){background:var(--acento)}
+html[data-claro] .tema-vista-light .tvi-linea{background:var(--borde)}
+html[data-claro] .tema-vista-auto{background:linear-gradient(120deg,var(--surface) 0 50%,#14161b 50% 100%)}
+html[data-claro] .tema-vista-auto :is(.tvi-barra,.tvi-btn){background:linear-gradient(120deg,var(--acento) 0 50%,#5c86f7 50% 100%)}
+html[data-claro] .tema-vista-auto .tvi-linea{background:linear-gradient(120deg,var(--borde) 0 50%,#2a2e37 50% 100%)}
+</style>

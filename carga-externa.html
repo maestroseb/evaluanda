@@ -1,0 +1,50 @@
+<script>
+// Trae el CSS y el JS de la app desde la web pública (EXTERNO_, ver Code.gs), donde el
+// navegador sí los guarda entre visitas. `integrity`: si alguien los altera, no se usan.
+// Si esa web falla, está bloqueada o tarda, se piden a Apps Script (recursoIncrustado).
+(function () {
+  var E = __EXTERNO__, PLAZO = 4000, aqui = document.currentScript, cuerpo = false, css = false, webMal = false;
+  window.__codigo = 'externo';  // de dónde salió (cronómetro de «Acerca de»)
+  window.__esperaApp = true;    // la pantalla de carga no se quita sola mientras tanto
+  function crear(etiqueta, attrs) {
+    var el = document.createElement(etiqueta);
+    for (var k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  function traer(nombre, el, poner, listo) {
+    var hecho = false, pedido = false;
+    function fin() { if (!hecho) { hecho = true; clearTimeout(reloj); listo(); } }
+    function respaldo() {
+      if (hecho || pedido) return;
+      pedido = webMal = true;
+      setTimeout(function () { if (!hecho) fallo(); }, 30000); // Google tampoco contesta
+      google.script.run.withSuccessHandler(function (texto) {
+        if (hecho) return; // el externo llegó entretanto
+        window.__codigo = 'respaldo de Apps Script';
+        poner(texto); fin();
+      }).withFailureHandler(function () { if (!hecho) fallo(); }).recursoIncrustado(nombre);
+    }
+    var reloj = setTimeout(respaldo, webMal ? 0 : PLAZO); // si el CSS ya falló, no se espera otra vez
+    el.onload = fin; el.onerror = respaldo;
+    return el;
+  }
+  function fallo() {
+    var t = document.querySelector('#ev-carga > div:last-child');
+    if (t) t.textContent = 'No se pudo cargar la app. Comprueba la conexión y recarga la página.';
+  }
+  function arrancar() { // con el HTML entero y el CSS puesto (la app mide al pintar)
+    if (!cuerpo || !css) return;
+    document.body.appendChild(traer('cliente',
+      crear('script', { src: E.js.url, integrity: E.js.sri, crossorigin: 'anonymous' }),
+      function (js) { var s = document.createElement('script'); s.text = js; document.body.appendChild(s); },
+      function () { window.__esperaApp = false; }));
+  }
+  function trasMi(el) { aqui.parentNode.insertBefore(el, aqui.nextSibling); return el; } // antes del CSS del estilo elegido
+  trasMi(crear('link', { rel: 'preload', as: 'script', href: E.js.url, integrity: E.js.sri, crossorigin: 'anonymous' }));
+  trasMi(traer('estilos',
+    crear('link', { rel: 'stylesheet', href: E.css.url, integrity: E.css.sri, crossorigin: 'anonymous' }),
+    function (texto) { var s = document.createElement('style'); s.textContent = texto; trasMi(s); },
+    function () { css = true; arrancar(); }));
+  window.__htmlListo = function () { cuerpo = true; arrancar(); }; // la llama el final del <body>
+})();
+</script>
