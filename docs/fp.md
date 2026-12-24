@@ -1,56 +1,44 @@
-# Evaluanda para FP (Resultados de Aprendizaje)
+# Evaluanda para Formación Profesional
 
-Guía rápida para evaluar un módulo profesional con sus **RA** y las
-**ponderaciones del centro**.
+Cómo evaluar un módulo con sus **resultados de aprendizaje (RA)** y los pesos que marque tu programación.
 
-## 1. Activar el modo FP
+## 1. Actívalo
 
-Barra superior → lápiz junto al selector de curso → marca **«Criterios
-propios (FP u otras enseñanzas)»**. Aparece el módulo **Criterios propios**
-en la barra lateral (en móvil: pestaña «Más»). Es una opción **por curso
-académico**: si también trabajas Primaria en otro curso, allí no aparece nada.
+En *Ajustes*, dentro del apartado del curso, activa **Criterios propios**. Aparecerá una sección nueva en el menú (en el
+móvil, en *Más*).
 
-## 2. Importar los RA y criterios
+Se activa para cada curso escolar por separado.
 
-Prepara en una hoja de cálculo una fila por criterio con estas columnas:
+## 2. Añade tus RA y criterios
 
-```
-curso | módulo | RA | peso RA | código | texto del criterio | peso criterio
-```
+Prepara una hoja de cálculo con **una fila por criterio** y estas siete columnas, en este orden:
 
-Ejemplo (los pesos son los de tu programación):
+| Curso | Módulo | RA | Peso del RA | Código | Texto del criterio | Peso del criterio |
+|---|---|---|---|---|---|---|
+| 1º Cocina | 0026 Procesos básicos | RA1: Recepciona materias primas | 30 | RA1.a | Identifica las materias primas | 20 |
+| 1º Cocina | 0026 Procesos básicos | RA1: Recepciona materias primas | 30 | RA1.b | Almacena según normativa | 80 |
+| 1º Cocina | 0026 Procesos básicos | RA2: Preelabora | 70 | RA2.a | Selecciona útiles | |
 
-```
-1º Cocina	0026 Procesos básicos	RA1: Recepciona materias primas	30	RA1.a	Identifica las materias primas	20
-1º Cocina	0026 Procesos básicos	RA1: Recepciona materias primas	30	RA1.b	Almacena según normativa	80
-1º Cocina	0026 Procesos básicos	RA2: Preelabora	70	RA2.a	Selecciona útiles	 
-```
+Copia las filas y pégalas en **Criterios propios → Importar**.
 
-Copia las filas y pégalas en **Criterios propios → + Importar**. Los pesos
-pueden ir vacíos (reparto igualitario). Reimportar el mismo curso+módulo lo
-reemplaza, no duplica. Después puedes ajustar pesos sin reimportar con el
-botón **Pesos** de cada bloque.
+- Si dejas los pesos vacíos, todos cuentan igual.
+- Si vuelves a importar el mismo curso y módulo, sustituye al anterior: no se duplica.
+- Para corregir un texto o cambiar un peso, pulsa **Editar**.
 
-## 3. Crear la clase y evaluar
+## 3. Crea la clase y evalúa
 
-Al crear una clase, tu curso+módulo aparece como un área más. Todo funciona
-igual que en el resto de la app (unidades, actividades, rejilla). En el
-**Resumen** verás, además del FINAL, una **columna por RA** (nota ponderada
-por los pesos de criterio) y el FINAL pondera los RA por su peso.
+Al crear una clase, tu módulo aparece en la lista de áreas. A partir de ahí todo funciona igual que en cualquier clase.
 
-- Los RA aún sin evaluar **no cuentan** (la nota es una *proyección* sobre lo
-  trabajado). Activa **«Nota acumulada»** en el resumen para ver la otra
-  lectura: cuánto habría si lo no evaluado contara 0.
+En el **Resumen** verás la nota de cada RA y la nota final, calculadas con tus pesos.
 
-## 4. El truco de la FFOE (parte dualizada)
+Los RA que aún no has evaluado **no cuentan** en la nota. Si quieres ver qué nota tendría el alumnado contando como 0 lo
+que falta, activa **Nota acumulada**.
 
-Si tu módulo dualizado reserva p. ej. un **20 %** a la FFOE/estancia en
-empresa:
+## 4. Si una parte se evalúa en la empresa
 
-1. Añade un RA más (o usa el real) con los criterios que se evalúan en la
-   empresa y ponle **peso 20**; reparte el 80 restante entre los demás RA.
-2. Crea una unidad «FFOE» con actividades sobre esos criterios y déjala sin
-   notas hasta tenerlas.
-3. Mientras tanto el alumno ve su *proyección* sobre la parte del docente;
-   con «Nota acumulada» ves que el máximo alcanzable sin la FFOE es 8. Al
-   introducir las notas de la empresa, el FINAL integra el 20 % solo.
+Por ejemplo, si la estancia en la empresa vale un **20 %**:
+
+1. Pon los criterios que se evalúan allí en un RA con **peso 20** y reparte los otros 80 entre los demás.
+2. Crea una unidad para la empresa con sus actividades y déjala sin notas hasta que las tengas.
+3. Mientras tanto, la nota final sale solo de lo que evalúas tú. Con **Nota acumulada**, lo máximo posible será un 8.
+4. Cuando pongas las notas de la empresa, ese 20 % se suma solo.

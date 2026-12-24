@@ -1,135 +1,80 @@
 # Contador de uso
 
-Registra **quién entra en la app** (correo, nombre, primer y último acceso, días
-de uso) en una hoja de cálculo **privada tuya**. Es opcional: con
-`CONFIG.USO.URL` vacío, la app funciona exactamente igual sin registrar nada.
+Sirve para saber **cuánta gente usa vuestra Evaluanda**. Apunta en una hoja de cálculo privada quién entra: correo,
+nombre, primer día, último día y cuántos días la ha usado.
 
-## Por qué es un proyecto aparte
+Es **opcional**. Si no lo montas, la app funciona igual y no apunta nada.
 
-La app principal se despliega como *«ejecutar como el usuario que accede»*, así
-que **no puede escribir** en una hoja tuya. Este mini-proyecto se despliega como
-*«ejecutar como YO»*: el registro lo escribe siempre **tu** identidad.
+**Antes de activarlo:** guarda datos personales de tus compañeros y compañeras, así que hay que avisarles. La app también
+lo indica en *Acerca de*. No apunta nada del alumnado ni de las notas.
 
-Ventajas frente a una hoja compartida con el dominio:
+## Cómo se monta (unos 10 minutos)
 
-- Ningún profe puede leer ni modificar el registro (no se comparte nada).
-- El token secreto vive solo en el servidor: nunca llega al navegador.
-- Es un proyecto nuevo, con su propio contador de versiones (el principal está
-  al límite de 200).
+Lo hace quien administra la app. Es un proyecto de Google aparte, para que la hoja sea solo suya.
 
-## Puesta en marcha (10 minutos)
+1. **Crea el proyecto.** En [script.google.com](https://script.google.com), pulsa *Nuevo proyecto* y llámalo
+   «Evaluanda — Contador».
+2. **Pega el código.** Copia todo el contenido de [`Codigo.js`](Codigo.js) y pégalo en el editor, en lugar de lo que haya.
+3. **Inventa una contraseña** larga, de unas 32 letras y números sin sentido. Al principio del código, sustituye por ella
+   el texto `CAMBIA-ESTE-TOKEN-POR-UNO-LARGO-Y-ALEATORIO`, sin quitar las comillas. Guárdala: la usarás en el paso 5.
+4. **Publícalo.** Pulsa *Implementar → Nueva implementación → Aplicación web* y elige:
+   - *Ejecutar como*: **Yo**.
+   - *Quién tiene acceso*: **Cualquier usuario**. Es necesario; sin la contraseña nadie puede apuntar nada.
 
-1. **Crea el proyecto**: [script.google.com](https://script.google.com) →
-   *Nuevo proyecto*. Llámalo, por ejemplo, «Evaluanda — Contador».
-2. **Pega el código** de `Codigo.js` en el editor.
-3. **Elige un token**: cambia la constante `TOKEN` por una cadena larga y
-   aleatoria (por ejemplo, 32 caracteres). Guárdala, la necesitas en el paso 6.
-4. **Despliega**: *Implementar → Nueva implementación → Aplicación web*, con:
-   - *Ejecutar como*: **Yo** (tu cuenta).
-   - *Quién tiene acceso*: **Cualquier usuario**.
-
-   Autoriza cuando lo pida y **copia la URL** que acaba en `/exec`.
-
-   > *Cualquier usuario* suena abierto, pero sin el token no se puede escribir
-   > nada: el endpoint descarta cualquier petición que no lo traiga.
-5. En el proyecto de la **app principal**, ve a **⚙ Configuración del proyecto
-   → Propiedades de la secuencia de comandos → Añadir propiedad** y crea dos:
+   Acepta los permisos y **copia la dirección** que termina en `/exec`.
+5. **Conéctalo con la app.** Abre el proyecto de **Evaluanda** (el principal), entra en la rueda dentada
+   (*Configuración del proyecto*) y busca *Propiedades de la secuencia de comandos*. Añade estas dos:
 
    | Propiedad | Valor |
    |---|---|
-   | `USO_URL` | la URL `/exec` del paso 4 |
-   | `USO_TOKEN` | el mismo token del paso 3 |
+   | `USO_URL` | La dirección del paso 4 |
+   | `USO_TOKEN` | La contraseña del paso 3 |
 
-   > **No los escribas en `Config.gs`.** El despliegue automático hace
-   > `clasp push -f`, que **sobrescribe los archivos del proyecto** con los del
-   > repositorio: al siguiente merge perderías la URL y el token (y el contador
-   > dejaría de registrar sin avisar). Las propiedades del script no son código,
-   > así que sobreviven a los despliegues — y tampoco acaban publicadas en
-   > GitHub.
-6. Recarga la app. No hace falta volver a desplegar: las propiedades se leen en
-   cada ejecución.
-7. En el editor del contador, elige la función **`instalar`** y pulsa
-   **Ejecutar** (una sola vez; autoriza lo que pida). Deja programada la
-   consolidación nocturna del registro (ver *Cómo funciona*) y hace la primera.
+   Ponlas ahí y no en el código: así no se borran al actualizar la app ni las ve nadie más.
+6. **Actívalo.** Vuelve al proyecto del contador, elige arriba la función **`instalar`** y pulsa **Ejecutar**. Solo hay que
+   hacerlo una vez.
 
-Para comprobar que ha quedado bien: entra en la app, espera unos segundos y
-abre la hoja del registro — debería aparecer tu línea en la pestaña
-*accesos* (pasa a *usuarios* al consolidar). Si no aparece, revisa que
-los nombres de las propiedades sean exactamente `USO_URL` y `USO_TOKEN`.
+**Para comprobarlo:** entra en Evaluanda, espera unos segundos y busca en tu Drive la hoja **«Evaluanda — Registro de
+uso»**. Tu visita debe estar en la pestaña *accesos*. Si no aparece, revisa que los dos nombres del paso 5 estén escritos
+exactamente así.
 
-La hoja del registro se crea sola con el primer ping, en tu Drive, con el nombre
-**«Evaluanda — Registro de uso»**.
+## Cómo se consulta
 
-## Cómo consultarlo
+- **Resumen:** abre en el navegador la dirección que termina en `/exec`. Verás cuánta gente la usa, cuánta ha entrado en
+  los últimos 30 días y cuánta es nueva. Solo lo ves tú.
+- **Detalle:** abre la hoja de tu Drive. En la pestaña *usuarios* hay una fila por persona. Se pone al día cada noche y
+  cada vez que abres el resumen.
 
-- **Resumen rápido**: abre en el navegador la misma URL `/exec` del contador.
-  Verás el total de usuarios, cuántos han entrado en los últimos 30 días,
-  cuántos son nuevos, y un enlace a la hoja. Solo se muestra a **tu cuenta** (la
-  que desplegó el contador); a cualquier otra visita, o si Google no puede
-  identificarte, le sale un aviso y no se consolida nada. Si te pasa a ti, usa
-  la hoja de tu Drive (ejecuta antes `consolidar` en el editor para ponerla al día).
-- **Detalle**: la hoja «Evaluanda — Registro de uso» de tu Drive. La pestaña
-  *usuarios* tiene una fila por profesor (al día tras abrir la URL `/exec` o
-  tras la consolidación nocturna):
+Se apunta como mucho una visita al día por persona. Si el contador falla, la app sigue funcionando.
 
-  | correo | nombre | primer acceso | último acceso | días de uso | versión |
-  |---|---|---|---|---|---|
+## Cómo se actualiza
 
-Con eso puedes ver altas por mes (ordenando por *primer acceso*), quién sigue
-usándola (*último acceso*) y quién la probó y la dejó.
+El contador no se actualiza con la app. Si hay un código nuevo:
 
-## Cómo funciona
+1. Pégalo en el editor, **vuelve a poner tu contraseña** y guarda.
+2. Ejecuta otra vez la función `instalar` y acepta lo que pida.
+3. Pulsa *Implementar → Gestionar implementaciones*, el lápiz, elige *Versión: Nueva versión* y pulsa *Implementar*. La
+   dirección no cambia y no se pierden datos.
 
-- La app principal llama a `registrarUso()` en segundo plano tras cargar.
-- Se envía **como mucho un ping al día por usuario** (se marca la fecha en sus
-  propiedades), de servidor a servidor.
-- Si el contador está caído o mal configurado, **no pasa nada**: va en
-  `try/catch` y no bloquea ni retrasa la app.
-- Pensado para muchos profes entrando a la vez: cada ping solo **añade una
-  línea** a la pestaña *accesos* (sin bloqueos ni búsquedas, no hace cola).
-  `consolidar()` pasa esas líneas a *usuarios* (primer/último acceso, días de
-  uso) y las vacía. Se ejecuta al abrir la URL `/exec` y cada noche si
-  ejecutaste `instalar()`.
+## Si algo falla
 
-## Actualizar un contador ya instalado
+| Qué pasa | Qué hacer |
+|---|---|
+| El resumen dice «solo lo puede ver el autor» y eres tú | Google no ha reconocido tu cuenta. Mira la hoja de tu Drive. |
+| Las visitas se acumulan en *accesos* y no pasan a *usuarios* | Ejecuta otra vez `instalar`. Si sigue igual, mira si hay errores en *Ejecuciones*. |
+| Hay dos hojas «Registro de uso» | La buena es la que se abre desde el resumen. |
+| Has borrado la hoja | En el proyecto del contador, borra la propiedad `hojaId`. Se creará otra con la siguiente visita. |
 
-El despliegue automático **no toca** este proyecto. Para pasar a una versión
-nueva de `Codigo.js`:
+---
 
-1. Pega el código nuevo en el editor del contador, **vuelve a poner tu
-   `TOKEN`** y guarda. Si tu proyecto usa un `appsscript.json` con `oauthScopes`,
-   añade ahí `https://www.googleapis.com/auth/userinfo.email` (el resumen lo
-   necesita para comprobar que eres tú). El acceso debe seguir siendo «Cualquier
-   usuario» (`ANYONE_ANONYMOUS`): los pings llegan sin identificar.
-2. Ejecuta `instalar` y autoriza lo que pida. Hazlo siempre, y antes de
-   implementar: así los pings no se topan con un permiso sin conceder. Además
-   vacía lo atrasado y, si algo falla, verás el error.
-3. *Implementar → Gestionar implementaciones → ✏ editar → Versión: nueva →
-   Implementar*. La URL `/exec` no cambia. Después, entra en la app y comprueba
-   que aparece una línea nueva en *accesos*.
+<details>
+<summary>Para quien programa</summary>
 
-Los datos de la pestaña *usuarios* se conservan.
-
-**Si *accesos* no se vacía** (debería quedarse solo con lo de hoy): comprueba en
-*Activadores* que existe uno de `consolidar` y en *Ejecuciones* si da error.
-
-**Si ves dos hojas «Evaluanda — Registro de uso»** en tu Drive (las versiones
-antiguas podían crear otra tras un fallo de Google), la que se usa es la que
-enlaza el resumen de `/exec`.
-
-**Si borras la hoja del registro**, el contador no crea otra por su cuenta: quita la
-propiedad `hojaId` en *Configuración del proyecto → Propiedades de la secuencia de
-comandos* y la creará con el siguiente acceso.
-
-## Nota sobre privacidad
-
-El registro guarda **datos personales de compañeros** (correo y nombre). Lo
-correcto es que sea transparente: añade una línea visible en la app, por ejemplo
-en *Más → Acerca de*:
-
-> Esta aplicación registra tu correo, tu nombre y la fecha de acceso con el fin
-> de conocer su uso. No se registra ningún dato de tu alumnado ni de tus
-> calificaciones. Responsable: [tu nombre] · [tu correo].
+- La app se ejecuta como la persona que entra, y no podría escribir en una hoja ajena; el contador se ejecuta como su
+  dueño. La contraseña (`TOKEN`) solo viaja de servidor a servidor.
+- Cada visita añade una línea a *accesos*, sin bloqueos; `consolidar()` las pasa a *usuarios* cada noche y al abrir `/exec`.
+- El acceso debe ser `ANYONE_ANONYMOUS`. Si el proyecto usa un `appsscript.json` con `oauthScopes`, incluye
+  `https://www.googleapis.com/auth/userinfo.email` (hay uno de ejemplo en esta carpeta).
 
 Si en algún momento prefieres contar **sin identificar**, sustituye en `Uso.gs`
 el correo por un hash irreversible:
@@ -141,3 +86,5 @@ correo: Utilities.base64Encode(
 ```
 
 Sigues contando usuarios únicos, pero sin conservar quiénes son.
+
+</details>

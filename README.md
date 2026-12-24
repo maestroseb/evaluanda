@@ -16,6 +16,9 @@ Se usa desde el navegador, también en el móvil. Las notas de cada docente se g
 | Quiero **instalarla** ya | [Instalar y actualizar](docs/instalar.md) |
 | Estoy en el **equipo directivo** o llevo la protección de datos | [Protección de datos](docs/proteccion-de-datos.md) |
 | Quiero **contárselo al claustro** | [Mensaje para el profesorado](docs/para-el-claustro.md) |
+| Doy clase en **FP** | [Evaluanda para FP](docs/fp.md) |
+| Quiero usarla con una **inteligencia artificial** | [Conectar con una IA](https://evaluanda.github.io/conectar-ia.html) |
+| Administro la app y quiero saber **cuánta gente la usa** | [Contador de uso](docs/contador/README.md) |
 | He visto **un fallo** o tengo una idea | [Cómo ayudar](CONTRIBUTING.md) |
 
 ## Cómo funciona
@@ -44,7 +47,7 @@ otra administración ni de Google.
 
 - Funciona sobre Google Apps Script. Los `*.gs` son el servidor; `ui.html`, `estilos.html` y `cliente.html`, la interfaz.
 - Pruebas: `node tests/tests.js`. En `tools/maqueta/` hay un simulador para ver la app sin publicarla.
-- `docs/mcp/` explica el conector de IA y `docs/contador/`, el contador de uso. Los dos son opcionales.
+- `docs/mcp/`, `docs/guardado.md` y `docs/cursos-academicos.md` son notas técnicas internas.
 - Licencia: PolyForm Noncommercial 1.0.0.
 
 </details>
