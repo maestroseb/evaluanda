@@ -422,7 +422,9 @@ var App = (function () {
     var respaldo = !(e.ultimoRespaldo > 0) || Date.now() - e.ultimoRespaldo >= 20 * 3600 * 1000; // HORAS_MIN de Respaldo.gs
     var uso = e.usoRegistro !== false && e.usoPing !== hoy;
     setTimeout(function () {
-      if (respaldo) llamarSilencioso('respaldoAutomatico', [], function () {});
+      if (respaldo) llamarSilencioso('respaldoAutomatico', [], function (dias) {
+        if (dias > 0) aviso('Llevas ' + dias + ' días sin copia de seguridad porque está fallando. Prueba en Copia de seguridad → Hacer copia ahora.');
+      });
       if (uso) llamarSilencioso('registrarUso', [], function () {});
       reanudarApuntes_(); // notas que quedaron sin enviar la vez anterior
       // Banco de rúbricas completo: abrirlo, editar, imprimir o enganchar
@@ -6032,10 +6034,10 @@ var App = (function () {
       sembrar del estado inicial (se cae al respaldo de localStorage). */
   var burbujaNotasPref = null;
   /** ¿Modo «notas en burbuja» del Cuaderno activado? Preferencia del usuario
-      (sincronizada entre dispositivos vía el servidor). */
+      (sincronizada entre dispositivos vía el servidor); por defecto, sí. */
   function burbujaNotas_() {
     if (burbujaNotasPref !== null) return burbujaNotasPref;
-    try { return localStorage.getItem('rejilla-burbuja') === '1'; } catch (e) { return false; }
+    try { return localStorage.getItem('rejilla-burbuja') !== '0'; } catch (e) { return true; }
   }
   /** Activa/desactiva la burbuja y la guarda en el servidor (como el tema:
       sobrevive al refresco y viaja a tus otros dispositivos); si falla, vuelve. */
@@ -6419,8 +6421,9 @@ var App = (function () {
 
   /** Elegir a qué copia automática volver (las que hay en el Drive del profe). */
   function restaurarCopiaUI() {
-    llamar('listarRespaldos', [], function (lista) {
-      if (!lista || !lista.length) {
+    llamar('listarRespaldos', [], function (r) {
+      var lista = r.copias, ant = r.anterior;
+      if (!lista.length && !ant) {
         return aviso('Aún no hay copias registradas para restaurar con un clic. ' +
           'Pulsa «Hacer copia ahora» y, a partir de ella, ya podrás volver aquí. ' +
           'Se registra una cada día de uso.');
@@ -6436,9 +6439,39 @@ var App = (function () {
       }).join('');
       abrirModal('Restaurar una copia de seguridad',
         '<p class="mensaje">Elige a qué copia volver. Antes se guarda tu estado actual: ' +
-        '<b>no pierdes nada</b> aunque te equivoques.</p><div class="copia-lista">' + botones + '</div>',
+        '<b>no pierdes nada</b> aunque te equivoques.</p><div class="copia-lista">' + botones + '</div>' +
+          (ant ? '<p class="mensaje"><b>Hay un cuaderno anterior.</b> ' +
+            (ant.desde ? 'El ' + esc(ant.desde.split('-').reverse().join('/')) + ' la app no pudo abrirlo y pasó a usar una copia. ' : '') +
+            '<a href="' + esc(ant.url) + '" target="_blank" rel="noopener">Verlo en Drive</a></p>' +
+            '<div class="copia-lista"><button type="button" class="btn copia-opt" onclick="App.volverCuadernoAnterior_(\'' + esc(ant.id) + '\')">' +
+            svgUI('restaurar') + ' Volver a mi cuaderno anterior</button></div>' : '') +
+          '<p class="ayuda">Las copias están en la carpeta «Evaluanda — Copias» de tu Drive. Las hechas hasta diciembre de 2026 pueden estar ' +
+            'sueltas en Mi unidad y la app no puede borrarlas: <a href="https://drive.google.com/drive/search?q=' +
+            encodeURIComponent('title:"Cuaderno — Copia"') + '" target="_blank" rel="noopener">búscalas en Drive</a> y borra las que no salgan en esta lista.</p>',
         'Cerrar', cerrarModal, { sinCancelar: true });
     });
+  }
+  /** Vuelve al cuaderno que se usaba antes de que la app lo cambiara por una copia. */
+  function volverCuadernoAnterior_(id) {
+    confirmar('Volver a mi cuaderno anterior',
+      'Verás los datos de tu cuaderno anterior. Lo que hayas anotado en el actual no se mezcla ni se borra: ' +
+        'podrás volver a él desde aquí mismo. ¿Continuar?',
+      'Volver', function () {
+        bloquearPantalla_('Cambiando de cuaderno…');
+        llamarConFallo_('revincularCuaderno', [id], function () {
+          recargarDatos_('Cuaderno cambiado', 'Ya usas tu cuaderno anterior. Recarga la app para verlo.');
+        }, function (err) { desbloquearPantalla_(); aviso('No se pudo cambiar: ' + err); });
+      });
+  }
+  /**
+   * El cuaderno es otro o ha cambiado entero: se recarga la app (más fiable que refrescar
+   * cada vista en sitio), sin cachés, para que no pinte por un instante la foto vieja.
+   */
+  function recargarDatos_(titulo, texto) {
+    invalidarCaches();
+    try { cacheDel_('estado'); } catch (e) {}
+    desbloquearPantalla_();
+    mostrarRecarga_(titulo, texto);
   }
   /** Confirma y restaura la copia elegida (sustituye el cuaderno). */
   function confirmarRestaurarCopia_(id, fecha) {
@@ -6450,13 +6483,7 @@ var App = (function () {
         // para que no se pueda tocar nada mientras se sustituye el cuaderno.
         bloquearPantalla_('Restaurando… no cierres la app');
         llamarConFallo_('restaurarRespaldo', [id], function () {
-          // Se recarga la app entera (más fiable que refrescar cada vista en
-          // sitio): así se ve de inmediato todo lo restaurado. Se limpian las
-          // cachés para que la recarga no pinte por un instante la foto vieja.
-          invalidarCaches();
-          try { cacheDel_('estado'); } catch (e) {}
-          desbloquearPantalla_();
-          mostrarRecarga_('Copia restaurada',
+          recargarDatos_('Copia restaurada',
             'Recuperados tus datos de la copia del ' + fecha + '. Recarga la app para verlos.');
         }, function (err) { desbloquearPantalla_(); aviso('No se pudo restaurar: ' + err); });
       });
@@ -41011,7 +41038,7 @@ var App = (function () {
     papChip: papChip, verRestaurado: verRestaurado, eliminarPapItem: eliminarPapItem, menuPapelera: menuPapelera,
     menuPapRestaurar: menuPapRestaurar, teclaPapelera: teclaPapelera,
     abrirCopia: abrirCopia, copiaAhoraUI: copiaAhoraUI,
-    restaurarCopiaUI: restaurarCopiaUI, confirmarRestaurarCopia_: confirmarRestaurarCopia_,
+    restaurarCopiaUI: restaurarCopiaUI, volverCuadernoAnterior_: volverCuadernoAnterior_, confirmarRestaurarCopia_: confirmarRestaurarCopia_,
     abrirMas: abrirMas, cerrarMas: cerrarMas, abrirAcercaDe: abrirAcercaDe,
     toggleCuenta: toggleCuenta, cerrarCuenta: cerrarCuenta,
     irAAjustes: irAAjustes, irASeccionAjustes: irASeccionAjustes, reintentarAjuste: reintentarAjuste,

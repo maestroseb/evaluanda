@@ -58,5 +58,5 @@ zona horaria del cuaderno (`Spreadsheets.get`), y lo mismo por la API REST con `
 (`sheets.googleapis.com/v4/spreadsheets/{id}/values:batchGet` y `?fields=properties.timeZone`, con
 `Authorization: Bearer` + `ScriptApp.getOAuthToken()`); `gas.contadores` (también en `GET /contadores` del servidor) cuenta `openById`, esas llamadas
 y las rondas de `fetchAll` con peticiones REST (`fetchAll`, `rest`).
-Drive, Docs, Classroom, Gmail, etc. son objetos vacíos (no fallan, no hacen nada); el mapa
+De Drive se emulan crear, consultar, mover y tirar archivos (`pruebas/copias.js`: copias de seguridad); el resto de Drive, Docs, Classroom, Gmail, etc. son objetos vacíos (no fallan, no hacen nada); el mapa
 curricular sale de `data/`. Para probar esas integraciones hay que desplegar.

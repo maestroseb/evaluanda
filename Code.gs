@@ -250,10 +250,10 @@ function guardarInicialesModo(m) {
  * ¿Está activada la opción «Colorear nota» del Cuaderno (las notas tecleadas
  * se destacan dentro de una píldora de color)? Vive en las propiedades del
  * usuario para que se sincronice entre dispositivos, igual que el tema. Se
- * entrega en getEstadoInicial. Devuelve booleano.
+ * entrega en getEstadoInicial. Por defecto, sí. Devuelve booleano.
  */
 function burbujaNotasGuardada_() {
-  return propUsuario_('burbujaNotas') === '1';
+  return propUsuario_('burbujaNotas') !== '0';
 }
 
 /** ¿Nota en base 10 en la esquina de las celdas de ítems y carpetas en «Suma de
@@ -1324,10 +1324,10 @@ function perfilOpenId_() {
 
 /**
  * Copia de seguridad automática (máx. 1/día). La llama el cliente en segundo
- * plano tras cargar; nunca bloquea ni rompe la app (todo va en try/catch).
+ * plano tras cargar; nunca bloquea ni rompe la app. Devuelve los días que se
+ * llevan sin copia si está fallando (0: todo bien).
  */
 function respaldoAutomatico() {
-  try { Respaldo.siToca_(abrirCuaderno_); }
-  catch (e) { Logger.log('respaldoAutomatico: ' + e); }
-  return true;
+  try { return Respaldo.siToca_(abrirCuaderno_); }
+  catch (e) { Logger.log('respaldoAutomatico: ' + e); return 0; }
 }

@@ -178,6 +178,11 @@ function nombresComoTexto_(ss) {
   ponerPropUsuario_('nombresTexto', '1');
 }
 
+/** ¿El error de una API de Google dice «no encontrado» (y no permisos, cuota o un fallo pasajero)? */
+function noEncontrado_(e) {
+  return /not\s*found|no\s+(se\s+)?(ha\s+)?encontr|no\s+existe/i.test(String(e));
+}
+
 /**
  * Ejecuta una LECTURA (sin efectos) y, si Google falla de forma pasajera
  * («Se ha producido un error de servidor mientras se leía del almacenamiento.
@@ -379,9 +384,9 @@ function huboCuadernoAntes_(props) {
  * (p. ej. si por un fallo se creó uno vacío y el bueno sigue en tu Drive; su id
  * queda guardado en la propiedad 'cuadernoIdHuerfano'). Verifica que el id abre
  * y que parece un cuaderno de Evaluanda (tiene la pestaña _meta) ANTES de
- * cambiar nada, para no dejar la app apuntando a un archivo cualquiera. Pensado
- * para ejecutarse desde el editor de Apps Script. Devuelve el id anterior y el
- * nuevo.
+ * cambiar nada, para no dejar la app apuntando a un archivo cualquiera. Desde
+ * Copia de seguridad → Restaurar («Volver a mi cuaderno anterior») o desde el
+ * editor de Apps Script. Devuelve el id anterior y el nuevo.
  */
 function revincularCuaderno(id) {
   id = String(id || '').trim();
@@ -504,22 +509,21 @@ var Datos = (function () {
   }
 
   /**
-   * ¿Está CONFIRMADO que el cuaderno con ese id ya NO existe? Solo devuelve true
-   * cuando Drive responde explícitamente "no encontrado". Si el archivo existe
-   * —aunque esté en la papelera— o el chequeo falla por cualquier otro motivo
-   * (transitorio, permisos, cuota…), devuelve FALSE: ante la duda, nunca se
-   * recrea. Usa el servicio avanzado de Drive (respeta 'drive.file': el cuaderno
-   * lo creó la propia app, así que es accesible por id). Mismo criterio que
-   * Respaldo.purgar_ para distinguir "no existe" de un tropiezo pasajero.
+   * ¿Está CONFIRMADO que el cuaderno con ese id ya NO existe? Ante la duda, FALSE.
+   * Se pregunta a Sheets, NO a Drive: el cuaderno nace con SpreadsheetApp.create y
+   * con 'drive.file' la API de Drive solo ve lo que se creó con ella, así que de un
+   * cuaderno sano responde «no encontrado» (con eso, un fallo pasajero al abrirlo
+   * acababa cambiándolo por la última copia). Sheets ve todas las hojas del usuario,
+   * también en la papelera. Dos «no encontrado» separados, por si uno es pasajero.
    */
   function cuadernoConfirmadoInexistente_(id) {
     if (!id) return false;
-    try {
-      Drive.Files.get(id, { fields: 'id,trashed' });
-      return false; // responde con metadatos => existe (en papelera o no)
-    } catch (e) {
-      return /not\s*found|no\s*existe|no\s*encontrado|404/i.test(String(e));
+    for (var i = 0; i < 2; i++) {
+      if (i) Utilities.sleep(1500);
+      try { contarSheets_(1); Sheets.Spreadsheets.get(id, { fields: 'spreadsheetId' }); return false; }
+      catch (e) { if (!noEncontrado_(e)) return false; }
     }
+    return true;
   }
 
   /** Valor de una clave de _meta ('' si no está). */

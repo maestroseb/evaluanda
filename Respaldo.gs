@@ -1,149 +1,119 @@
 /**
  * Copia de seguridad automática del cuaderno de cada profe.
  *
- * Estrategia sin triggers ni permisos extra: al abrir la app, si hace más de
- * ~20 h desde la última copia, se duplica el cuaderno (con fecha) en el Drive
- * del propio usuario y se conservan las últimas N. Si algo falla, NUNCA bloquea
- * la app (todo va envuelto en try/catch).
+ * Sin triggers ni permisos extra: al abrir la app, si hace más de ~20 h desde la
+ * última copia, se copia el cuaderno (con fecha) en la carpeta «Evaluanda — Copias»
+ * del Drive del propio usuario y se conservan las últimas MAX_COPIAS.
  *
- * Las copias se guardan en una CARPETA propia ('Evaluanda — Copias'), no en la
- * raíz de «Mi unidad», para no llenar el Drive del profe de archivos sueltos.
+ * IMPORTANTE — permiso 'drive.file': la API de Drive solo ve lo que se creó CON ELLA.
+ * Lo que hacen SpreadsheetApp.create() y ss.copy() le da «no encontrado»: no se puede
+ * mover ni tirar a la papelera (así se acumulaban sueltas en «Mi unidad»). Por eso la
+ * copia nace con Drive.Files.create, ya dentro de la carpeta, y se rellena pestaña a
+ * pestaña. SpreadsheetApp sí abre todas por id.
  *
- * IMPORTANTE — límite del scope acotado: la app usa 'drive.file' (a propósito,
- * para NO ver todo el Drive del profe, solo sus propios archivos). Con ese
- * permiso NO se puede BUSCAR/enumerar el Drive; solo acceder a archivos por su
- * id. Por eso los ids de las copias se GUARDAN nosotros mismos (propiedad
- * 'respaldos'): así el restaurador las lista sin buscar, y las abre por id (que
- * sí está permitido). Las copias heredan el cifrado de nombres (LOPD).
- *
- * Poda robusta: al pasar de MAX_COPIAS, las sobrantes se tiran a la papelera.
- * Como con 'drive.file' un borrado por id PUEDE fallar (permiso, archivo ya
- * movido…), los ids que no se pudieron tirar NO se olvidan: se guardan en
- * 'respaldosPend' y se reintentan cada día. Así una poda fallida ya no deja
- * archivos huérfanos acumulándose para siempre en el Drive.
+ * Tampoco se puede BUSCAR en Drive: los ids se guardan en propiedades del usuario.
+ *   respaldos       copias buenas, la más reciente primero: [{ id, fecha }]
+ *   respaldosPend   ids por tirar a la papelera (los que fallan se reintentan)
+ *   respaldoCurso   la que se está haciendo: { t, id }; si se cortó, su archivo se tira
+ *   respaldoFallo   cuándo falló la última (se reintenta pasada una hora)
+ * Las copias heredan el cifrado de nombres (LOPD).
  */
 var Respaldo = (function () {
 
   var HORAS_MIN = 20;        // intervalo mínimo entre copias
-  var MAX_COPIAS = 7;        // copias que se conservan (registradas para restaurar)
+  var MAX_COPIAS = 7;        // copias que se conservan
   var MAX_PEND = 50;         // tope de ids pendientes de borrar (evita inflar props)
+  var CORTADA_MS = 7 * 60000; // una copia de hace más ya no sigue en marcha (tope de Apps Script: 6 min)
+  var AVISO_DIAS = 3;        // días sin una copia buena para avisar
 
   function prefijo_() { return CONFIG.NOMBRE_CUADERNO + ' — Copia '; }
   function carpetaNombre_() { return CONFIG.NOMBRE_APP + ' — Copias'; }
 
-  function leerLista_(props) {
-    try { var v = JSON.parse(props.getProperty('respaldos') || '[]'); return Array.isArray(v) ? v : []; }
-    catch (e) { return []; }
+  function leer_(props, clave, defecto) {
+    try { return JSON.parse(props.getProperty(clave)) || defecto; } catch (e) { return defecto; }
   }
-  function leerPend_(props) {
-    try { var v = JSON.parse(props.getProperty('respaldosPend') || '[]'); return Array.isArray(v) ? v : []; }
-    catch (e) { return []; }
-  }
+  function leerLista_(props) { return leer_(props, 'respaldos', []); }
 
-  /**
-   * Carpeta donde viven las copias. Se crea la primera vez y su id se guarda en
-   * 'carpetaRespaldos'. Si la carpeta se borró, se recrea. Devuelve su ID (string)
-   * o null (si no se pudo; entonces la copia se queda en la raíz).
-   *
-   * IMPORTANTE (permisos): con la API de Drive (servicio avanzado), NO con
-   * DriveApp. DriveApp.createFolder/getFolderById exigen el scope amplio 'drive'
-   * (todo el Drive), que la app NO pide; con el 'drive.file' acotado esas
-   * llamadas fallan (por eso antes las copias no se movían ni se podaban y se
-   * acumulaban en la raíz). La API de Drive sí respeta 'drive.file' para lo que
-   * crea la propia app, como hacen Fotos/Evidencias/Imágenes.
-   */
-  function carpeta_(props) {
-    try { return carpetaDrive_('carpetaRespaldos', carpetaNombre_(), props); }
-    catch (e) { return null; }
-  }
-
-  /**
-   * Intenta tirar a la papelera cada id de 'ids'. Devuelve los que NO se pudieron
-   * tirar (para reintentarlos otro día). Un id que ya no existe cuenta como
-   * borrado (no se reintenta). Se recorta al tope MAX_PEND por si acaso.
-   *
-   * Con la API de Drive (respeta 'drive.file'), NO con DriveApp.getFileById (que
-   * exigiría el scope amplio y fallaría), igual que Fotos/Evidencias/Imágenes.
-   */
+  /** Tira a la papelera cada id; devuelve los que NO se pudieron (los que ya no están no cuentan). */
   function purgar_(ids) {
-    var fallidos = [];
-    ids.forEach(function (id) {
-      if (!id) return;
-      try { Drive.Files.update({ trashed: true }, id); }
-      catch (e) {
-        // Si el archivo ya no está, lanza: lo damos por borrado. Cualquier otro
-        // fallo (permiso…) sí se reintenta.
-        if (!/not\s*found|no\s*existe|no\s*encontrado|404/i.test(String(e))) fallidos.push(id);
-        Logger.log('Respaldo poda: ' + id + ': ' + e);
-      }
-    });
-    return fallidos.slice(0, MAX_PEND);
-  }
-
-  /**
-   * Mueve un archivo a la carpeta quitándole sus padres REALES. Antes se quitaba
-   * 'root' a ciegas: si el cuaderno no estaba en la raíz (o 'root' no casaba),
-   * Drive rechazaba el cambio (un archivo solo puede tener un padre) y la copia
-   * se quedaba fuera de la carpeta. Con la API de Drive (respeta 'drive.file').
-   */
-  function moverACarpeta_(id, folderId) {
-    try {
-      var padres = (Drive.Files.get(id, { fields: 'parents' }).parents || [])
-        .filter(function (p) { return p !== folderId; });
-      if (!padres.length) return; // ya está dentro
-      Drive.Files.update({}, id, null, { addParents: folderId, removeParents: padres.join(',') });
-    } catch (e) { Logger.log('Respaldo: no pude mover ' + id + ' a la carpeta: ' + e); }
+    return ids.filter(function (id) {
+      try { Drive.Files.update({ trashed: true }, id); return false; }
+      catch (e) { Logger.log('Respaldo poda: ' + id + ': ' + e); return !noEncontrado_(e); }
+    }).slice(-MAX_PEND);
   }
 
   // `abrir` es una función que devuelve el cuaderno: solo se abre si toca copia
-  // (lo normal es que no toque, y abrirlo es lo caro).
+  // (lo normal es que no toque, y abrirlo es lo caro). Si falla y ya van días sin
+  // ninguna buena, devuelve cuántos, para avisar.
   function siToca_(abrir) {
-    try {
-      var props = PropertiesService.getUserProperties();
-      var ultimo = Number(props.getProperty('ultimoRespaldo') || 0);
-      var ahora = Date.now();
-      if (ahora - ultimo < HORAS_MIN * 3600 * 1000) return;
-      hacer_(abrir(), props, ahora);
-    } catch (e) { Logger.log('Respaldo.siToca_: ' + e); /* una copia fallida nunca rompe la app */ }
+    var props = PropertiesService.getUserProperties(), ahora = Date.now();
+    var ultimo = Number(props.getProperty('ultimoRespaldo') || 0);
+    if (ahora - ultimo < HORAS_MIN * 3600000) return 0;
+    if (ahora - Number(props.getProperty('respaldoFallo') || 0) < 3600000) return 0;
+    if (ahora - leer_(props, 'respaldoCurso', { t: 0 }).t < CORTADA_MS) return 0;
+    try { hacer_(abrir(), props); return 0; }
+    catch (e) {
+      Logger.log('Respaldo.siToca_: ' + e);
+      var dias = ultimo ? Math.floor((ahora - ultimo) / 86400000) : 0;
+      return dias >= AVISO_DIAS ? dias : 0;
+    }
   }
 
-  function hacer_(ss, props, ahora) {
-    var fecha = Utilities.formatDate(new Date(), 'Europe/Madrid', 'yyyy-MM-dd HH:mm');
-    var copia = ss.copy(prefijo_() + fecha);
+  /** Cambia las propiedades de las copias con el bloqueo tomado (solo un instante, no durante la copia). */
+  function conLock_(fn) {
+    var lock = tomarLockUsuario_('No se pudo hacer la copia (ocupado). Reintenta en un momento.');
+    try { return fn(); } finally { lock.releaseLock(); }
+  }
 
-    // La copia nace junto al cuaderno (raíz o la carpeta donde el profe lo
-    // tenga): la movemos a la carpeta propia para no ensuciar su Drive. Si algo
-    // falla, se queda donde nació (mejor una copia suelta que ninguna copia).
-    var lista = leerLista_(props);
-    var folderId = carpeta_(props);
-    if (folderId) {
-      moverACarpeta_(copia.getId(), folderId);
-      // Una vez: las copias registradas que quedaron sueltas antes del arreglo.
-      if (!props.getProperty('respaldosEnCarpeta')) {
-        lista.forEach(function (c) { moverACarpeta_(c.id, folderId); });
-        props.setProperty('respaldosEnCarpeta', '1');
-      }
+  /** Hace una copia entera y retira las que sobran. Si algo falla, no deja nada a medias y lanza. */
+  function hacer_(ss, props) {
+    // El cuaderno en uso no puede parecer una copia más: alguien la borraría.
+    if (ss.getName().indexOf(prefijo_()) === 0) ss.rename(CONFIG.NOMBRE_CUADERNO);
+    var file = null;
+    conLock_(function () {
+      var previa = leer_(props, 'respaldoCurso', null);
+      if (previa && Date.now() - previa.t < CORTADA_MS) throw new Error('Ya se está haciendo una copia. Espera un momento.');
+      if (previa && previa.id) props.setProperty('respaldosPend', JSON.stringify(leer_(props, 'respaldosPend', []).concat(previa.id)));
+      props.setProperty('respaldoCurso', JSON.stringify({ t: Date.now() }));
+    });
+    try {
+      var fecha = Utilities.formatDate(new Date(), 'Europe/Madrid', 'yyyy-MM-dd HH:mm');
+      file = Drive.Files.create({ name: prefijo_() + fecha, mimeType: 'application/vnd.google-apps.spreadsheet',
+        parents: [carpetaDrive_('carpetaRespaldos', carpetaNombre_(), props)] });
+      props.setProperty('respaldoCurso', JSON.stringify({ t: Date.now(), id: file.id }));
+      copiarPestanas_(ss, SpreadsheetApp.openById(file.id));
+      var pend = conLock_(function () {
+        var lista = leerLista_(props);
+        lista.unshift({ id: file.id, fecha: fecha }); // la más reciente, primera
+        var p = leer_(props, 'respaldosPend', []).concat(lista.splice(MAX_COPIAS).map(function (c) { return c.id; }));
+        props.setProperties({ respaldos: JSON.stringify(lista), respaldosPend: JSON.stringify(p), ultimoRespaldo: String(Date.now()) });
+        props.deleteProperty('respaldoCurso');
+        props.deleteProperty('respaldoFallo');
+        return p;
+      });
+    } catch (e) {
+      if (file) purgar_([file.id]);
+      props.setProperty('respaldoFallo', String(Date.now()));
+      props.deleteProperty('respaldoCurso');
+      throw e;
     }
+    if (pend.length) props.setProperty('respaldosPend', JSON.stringify(purgar_(pend)));
+    return { id: file.id, fecha: fecha };
+  }
 
-    // Se registra el id (la lista es la fuente de verdad para restaurar).
-    lista.unshift({ id: copia.getId(), fecha: fecha }); // la más reciente, primera
-    var sobran = lista.splice(MAX_COPIAS);
-
-    // Poda robusta: a las que ahora sobran se suman las que quedaron pendientes
-    // de días anteriores; se intentan tirar todas y lo que siga fallando se
-    // vuelve a guardar para el próximo intento. Ningún id se pierde por el camino.
-    var pend = leerPend_(props).concat(sobran.map(function (c) { return c.id; }));
-    var siguenPend = purgar_(pend);
-
-    props.setProperty('respaldos', JSON.stringify(lista));
-    props.setProperty('respaldosPend', JSON.stringify(siguenPend));
-    props.setProperty('ultimoRespaldo', String(ahora));
-    return { id: copia.getId(), fecha: fecha };
+  /** Copia todas las pestañas de un cuaderno a otro recién creado (con su misma zona horaria e idioma: fechas y decimales). */
+  function copiarPestanas_(ss, dst) {
+    dst.setSpreadsheetLocale(ss.getSpreadsheetLocale());
+    dst.setSpreadsheetTimeZone(ss.getSpreadsheetTimeZone());
+    var vacia = dst.getSheets()[0].setName('(vacía)');
+    ss.getSheets().forEach(function (sh) { sh.copyTo(dst).setName(sh.getName()); });
+    dst.deleteSheet(vacia);
+    SpreadsheetApp.flush(); // si algo no se pudo escribir, que lance aquí
   }
 
   /** Fuerza una copia ahora (uso manual). Devuelve info de la copia. */
   function ahora_(ss) {
-    return hacer_(ss, PropertiesService.getUserProperties(), Date.now());
+    return hacer_(ss, PropertiesService.getUserProperties());
   }
 
   /** Copias registradas, SIEMPRE de más reciente a más antigua. */
@@ -211,6 +181,9 @@ var Respaldo = (function () {
       try { if (!ss.getSheetByName(HOJAS.META)) continue; } // no parece cuaderno
       catch (e) { continue; }
       try { ss.rename(CONFIG.NOMBRE_CUADERNO); } catch (e) { /* el nombre es cosmético */ }
+      // Fuera de la carpeta de copias, que alguien podría vaciar.
+      try { Drive.Files.update({}, c.id, null, { addParents: 'root', removeParents: props.getProperty('carpetaRespaldos') }); }
+      catch (e) { Logger.log('Respaldo: la copia adoptada sigue en su carpeta: ' + e); }
       var quedan = leerLista_(props).filter(function (x) { return x && x.id !== c.id; });
       props.setProperty('respaldos', JSON.stringify(quedan));
       return { ss: ss, id: c.id, fecha: c.fecha };
@@ -231,9 +204,23 @@ function copiaDeSeguridadAhora() {
   return r;
 }
 
-/** Lista las copias automáticas registradas (recientes primero) para restaurar. */
+/**
+ * El cuaderno que se usaba antes del actual, si la app lo cambió (autorrecuperación
+ * o revincularCuaderno) y sigue abriéndose: { id, url, desde }. Si no, null.
+ */
+function cuadernoAnterior_() {
+  var id = propUsuario_('cuadernoIdHuerfano');
+  if (!id || id === propUsuario_('cuadernoId')) return null;
+  try {
+    var ss = SpreadsheetApp.openById(id);
+    if (!ss.getSheetByName(HOJAS.META)) return null;
+    return { id: id, url: ss.getUrl(), desde: String(propUsuario_('cuadernoRecuperado') || '').slice(0, 10) };
+  } catch (e) { return null; }
+}
+
+/** Copias registradas (recientes primero) para restaurar, y el cuaderno anterior si la app lo cambió. */
 function listarRespaldos() {
-  return Respaldo.listar_();
+  return { copias: Respaldo.listar_(), anterior: cuadernoAnterior_() };
 }
 
 /** Restaura la copia elegida (sustituye el cuaderno; copia de seguridad antes). */

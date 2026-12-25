@@ -13,7 +13,7 @@ module.exports = function crearGas(opts) {
 
   // ---- persistencia (Dates marcadas) ----
   function guardar() {
-    fs.writeFileSync(DB, JSON.stringify({ ss: st.ss, props: st.props }, function (k, v) {
+    fs.writeFileSync(DB, JSON.stringify({ ss: st.ss, props: st.props, drive: st.drive }, function (k, v) {
       return (this[k] instanceof Date) ? { __d: this[k].toISOString() } : v;
     }));
   }
@@ -21,7 +21,7 @@ module.exports = function crearGas(opts) {
     var o = JSON.parse(fs.readFileSync(DB, 'utf8'), function (k, v) {
       return v && typeof v === 'object' && v.__d ? new Date(v.__d) : v;
     });
-    st.ss = o.ss; st.props = o.props;
+    st.ss = o.ss; st.props = o.props; st.drive = o.drive || {};
   }
 
   // Objeto «comodín»: cualquier método desconocido es un no-op encadenable.
@@ -131,6 +131,10 @@ module.exports = function crearGas(opts) {
       clear: function () { sh.data = []; return P; },
       clearContents: function () { sh.data = []; return P; },
       getParent: function () { return ssObj; },
+      copyTo: function (dst) {
+        var s = dst.insertSheet('Copia de ' + sh.name), d = st.ss[dst.getId()].sheets.slice(-1)[0];
+        d.data = JSON.parse(JSON.stringify(sh.data)); d.max = sh.max; d.fijas = sh.fijas; return s;
+      },
       isSheetHidden: function () { return false; }
     };
     var P = comodin(S);
@@ -204,11 +208,29 @@ module.exports = function crearGas(opts) {
     return comodin({ get: function (k) { return cacheObj.get(pre + k); }, put: function (k, v) { cacheObj.put(pre + k, v); },
       remove: function (k) { cacheObj.remove(pre + k); } });
   }
-  // Drive: solo crear hojas y sus permisos (lo que usan Centro y Diversidad).
+  // Drive: crear, consultar, mover y tirar a la papelera, y permisos. Como con 'drive.file', solo ve lo
+  // creado con ella: de lo que nace con SpreadsheetApp.create responde «no encontrado».
+  function enDrive(id) {
+    if (!st.drive || !st.drive[id]) throw new Error('API call to drive.files failed with error: File not found: ' + id + '.');
+    return st.drive[id];
+  }
   var Drive = comodin({
     Files: comodin({
-      create: function (f) { return { id: SpreadsheetApp.create(f.name).getId() }; },
-      get: function (id) { return { driveId: st.ss[id] && st.ss[id].dueno === '' ? 'uc' : '' }; }
+      create: function (f) {
+        var id = f.mimeType === 'application/vnd.google-apps.folder' ? 'dir_' + crypto.randomBytes(6).toString('hex') : SpreadsheetApp.create(f.name).getId();
+        (st.drive = st.drive || {})[id] = { name: f.name, parents: f.parents || ['root'], trashed: false };
+        return { id: id };
+      },
+      get: function (id) {
+        if (st.ss[id] && st.ss[id].dueno === '') return { id: id, driveId: 'uc', trashed: false };
+        var f = enDrive(id); return { id: id, driveId: '', parents: f.parents, trashed: f.trashed };
+      },
+      update: function (r, id, blob, o) {
+        var f = enDrive(id);
+        if (r.trashed != null) f.trashed = r.trashed;
+        if (o && o.addParents) f.parents = [o.addParents];
+        return { id: id };
+      }
     }),
     Permissions: comodin({
       create: function (p, id) {

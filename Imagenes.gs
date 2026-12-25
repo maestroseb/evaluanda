@@ -46,7 +46,7 @@ var _carpetasDriveMemo = {}; // clave de propiedad → id ya comprobado en ESTA 
 /**
  * Id de una carpeta PRIVADA de la app en el Drive del profe. Perezosa: se crea
  * la primera vez y su id se recuerda en la propiedad de usuario `clave`; si se
- * borró, se recrea. La comprobación (un viaje a Drive) se hace una vez por
+ * borró, se recrea (ante otro fallo, lanza). La comprobación (un viaje a Drive) se hace una vez por
  * ejecución, no en cada archivo que se sube o se copia. Lanza si no puede crearla.
  */
 function carpetaDrive_(clave, nombre, props) {
@@ -57,7 +57,7 @@ function carpetaDrive_(clave, nombre, props) {
     try {
       var meta = Drive.Files.get(id, { fields: 'id,trashed' });
       if (meta && !meta.trashed) return (_carpetasDriveMemo[clave] = id);
-    } catch (e) { /* borrada o inaccesible: se recrea abajo */ }
+    } catch (e) { if (!noEncontrado_(e)) throw e; } // un fallo pasajero no crea otra carpeta
   }
   var nueva = Drive.Files.create({ name: nombre, mimeType: 'application/vnd.google-apps.folder' });
   props.setProperty(clave, nueva.id);
