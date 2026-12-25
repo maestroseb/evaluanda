@@ -14,7 +14,7 @@ class Reloj extends Date {
   static now() { return reloj; }
   static [Symbol.hasInstance](x) { return x instanceof Date; }
 }
-function mundo(n) {
+function mundo(n, vacio) {
   reloj = Date.parse('2026-11-02T08:00:00Z');
   var ref, gas = crearGas({ repo: REPO, db: path.join(TMP, n + '.json'), global: function () { return ref; } }), M = {
     st: gas.datos, props: function () { return gas.datos.props.user; },
@@ -29,7 +29,7 @@ function mundo(n) {
     lista: function () { return JSON.parse(M.props().respaldos || '[]').map(function (c) { return c.id; }); },
     dia: function (retocar) { reloj += 24 * H; return M.ej(function (c) { return c.respaldoAutomatico(); }, retocar); }
   };
-  M.ej(function (c) { c.crearDatosEjemplo(); return c.getEstadoInicial(); });
+  if (!vacio) M.ej(function (c) { c.crearDatosEjemplo(); return c.getEstadoInicial(); });
   return M;
 }
 /** Cambia un método de un servicio en esta ejecución. */
@@ -137,3 +137,25 @@ var deLista = v.lista()[3]; v.ej(function (c) { return c.revincularCuaderno(deLi
 for (i = 0; i < 9; i++) v.dia();
 ok(abre().r === deLista && !v.st.drive[deLista].trashed && v.lista().indexOf(deLista) < 0, 'una copia revinculada a mano nunca se poda');
 fs.rmSync(TMP, { recursive: true });
+
+// 6) Altas: cortadas a medias no pierden el cuaderno ni crean otro, y no se copia un cuaderno vacío
+function arranca(w, retocar) { return w.ej(function (c) { return c.getEstadoInicial(); }, retocar); }
+var CORTES = {
+  'creando pestañas': function (c) { var n = 0, f = c.Datos.inicializarEsquema_; c.Datos.inicializarEsquema_ = function (ss) {
+    var ins = ss.insertSheet; ss.insertSheet = function () { if (++n > 9) throw new Error('corte'); return ins.apply(ss, arguments); }; return f(ss); }; },
+  'antes de crear ninguna': function (c) { c.Datos.inicializarEsquema_ = lanza('corte'); },
+  'al terminar el esquema': function (c) { var f = c.Datos.inicializarEsquema_; c.Datos.inicializarEsquema_ = function (ss) { f(ss); throw new Error('corte'); }; }
+};
+Object.keys(CORTES).forEach(function (k, i) {
+  var a = mundo('alta' + i, true), t = a.ej(function (c) { return c.abrirCuaderno_().getId(); }, CORTES[k]), e = arranca(a), ids = Object.keys(a.st.ss);
+  var hojas = ids.length === 1 && a.st.ss[ids[0]].sheets.map(function (s) { return s.name; });
+  ok(t.error && !e.error && hojas && a.ej(function (c) { return Object.keys(c.ESQUEMA); }).r.every(function (h) { return hojas.indexOf(h) >= 0; }),
+    'alta cortada ' + k + ': sigue con el mismo cuaderno, completo' + (e.error ? ' (' + e.error + ')' : ''));
+});
+var nv = mundo('nuevo', true), e1 = arranca(nv);
+ok(!e1.error && e1.r.ultimoRespaldo === reloj, 'recién llegado: el cliente no pide copia');
+reloj += H; nv.ej(function (c) { c.respaldoAutomatico(); }); ok(!nv.vivas().length, 'ni se copia el cuaderno vacío');
+nv.dia(); ok(nv.vivas().length === 1, 'al día siguiente ya se copia');
+var suya = nv.props().cuadernoId; delete nv.props().cuadernoId; delete nv.props().cuadernoIdMirror;
+nv.props().respaldos = '[]';
+ok(!arranca(nv).error && nv.props().cuadernoId === suya && nv.props().cuadernoIdMirror === suya, 'quien quedó bloqueado por un alta cortada vuelve a entrar');

@@ -291,6 +291,7 @@ function abrirCuadernoSinMemo_() {
     if (id) {
       try {
         var existente = SpreadsheetApp.openById(id);
+        if (props.getProperty('cuadernoId') !== id) guardarCuadernoId_(props, id); // rescatado por otro rastro
         Datos.asegurarEsquema_(existente);
         return existente;
       } catch (e2) {
@@ -340,8 +341,11 @@ function abrirCuadernoSinMemo_() {
     }
 
     var nuevo = SpreadsheetApp.create(CONFIG.NOMBRE_CUADERNO);
-    Datos.inicializarEsquema_(nuevo);
+    // El puntero, lo PRIMERO: si algo corta aquí, la próxima apertura sigue con este mismo
+    // archivo (asegurarEsquema_ completa las pestañas que falten).
     guardarCuadernoId_(props, nuevo.getId());
+    Datos.inicializarEsquema_(nuevo);
+    ponerPropUsuario_('ultimoRespaldo', Date.now()); // vacío: nada que copiar hasta mañana
     return nuevo;
   } finally {
     lock.releaseLock();
@@ -353,10 +357,13 @@ function abrirCuadernoSinMemo_() {
  * ('cuadernoId' y 'cuadernoIdMirror') que se escriben y borran siempre juntas,
  * así perder una sola clave de las propiedades no deja a la app sin el puntero a
  * los datos (con el scope 'drive.file' no se puede BUSCAR el cuaderno en Drive:
- * el id es el único hilo, conviene tenerlo por duplicado).
+ * el id es el único hilo, conviene tenerlo por duplicado). Sin ninguna de las dos,
+ * vale el id de la marca de esquema ('versión:id'): es lo único que quedaba si un alta
+ * se cortaba antes de guardar el puntero (hasta diciembre de 2026 se guardaba al final).
  */
 function leerCuadernoId_(props) {
-  return props.getProperty('cuadernoId') || props.getProperty('cuadernoIdMirror') || '';
+  return props.getProperty('cuadernoId') || props.getProperty('cuadernoIdMirror') ||
+    String(props.getProperty('esquemaOk') || '').split(':')[1] || '';
 }
 function guardarCuadernoId_(props, id) {
   props.setProperty('cuadernoId', id);
