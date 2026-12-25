@@ -63,7 +63,10 @@ var Tareas = (function () {
       var sh = hoja_(ss);
       var n = Datos.filaDeId_(sh, id);
       if (n < 0) sh.appendRow(fila);
-      else sh.getRange(n, 1, 1, COLS).setValues([fila]);
+      else {
+        if (texto === Cripto.DANADO) fila[1] = Cripto.cifrarSobre(texto, sh.getRange(n, 2).getValue());
+        sh.getRange(n, 1, 1, COLS).setValues([fila]);
+      }
       return { id: id, t: ahora };
     }, 'Guardar la tarea');
   }

@@ -68,7 +68,10 @@ var Comentarios = (function () {
       // Se trabaja sobre el blob CRUDO (cifrado); solo se toca ESTA celda, así los
       // demás comentarios no se re-cifran innecesariamente.
       var items = parse_(b.json);
-      if (t) { (items[actividadId] || (items[actividadId] = {}))[alumnoId] = Cripto.cifrar(t); }
+      if (t) {
+        var fila = items[actividadId] || (items[actividadId] = {});
+        fila[alumnoId] = Cripto.cifrarSobre(t, fila[alumnoId]);
+      }
       else if (items[actividadId]) {
         delete items[actividadId][alumnoId];
         if (!Object.keys(items[actividadId]).length) delete items[actividadId];

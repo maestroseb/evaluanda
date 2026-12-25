@@ -6356,6 +6356,15 @@ var App = (function () {
             '<button type="button" class="btn" onclick="App.restaurarCopiaUI()">' + svgUI('restaurar') +
               ' Restaurar una copia</button>' +
           '</div></div>' +
+        '<div class="m-fila"><b class="m-tit">Archivo de recuperación</b>' +
+          '<p class="ayuda">Un archivo de tu Drive con la clave de tus datos. Se crea solo. Sirve para ' +
+            'recuperarlos si la app dejara de encontrarlos. No lo compartas ni lo borres.</p>' +
+          '<div class="m-acciones">' +
+            '<button type="button" class="btn" onclick="App.verRecuperacionUI()">' + svgUI('externo') +
+              ' Ver mi archivo</button>' +
+            '<button type="button" class="btn" onclick="App.recuperarDatosUI()">' + svgUI('restaurar') +
+              ' Recuperar mis datos</button>' +
+          '</div></div>' +
         '<div class="m-fila"><b class="m-tit">Traspaso entre docentes</b>' +
           '<p class="ayuda">Pasa grupos con sus clases y notas a otra persona (p. ej. quien te ' +
             'sustituya), o recibe los suyos: se añaden o se fusionan con un grupo tuyo.</p>' +
@@ -6418,6 +6427,51 @@ var App = (function () {
       if (r && r.enCurso) return avisoOk('Ya se está haciendo la copia de hoy. Tarda cerca de un minuto.');
       avisoOk('Copia guardada en tu Drive' + (r && r.fecha ? ' (' + r.fecha + ')' : '') + '.');
     }, function (err) { desbloquearPantalla_(); aviso('No se pudo hacer la copia: ' + err); });
+  }
+
+  /** Enlace al archivo de recuperación (se crea si aún no existe). */
+  function verRecuperacionUI() {
+    bloquearPantalla_('Buscando tu archivo…');
+    llamarConFallo_('archivoRecuperacion', [], function (r) {
+      desbloquearPantalla_();
+      abrirModal('Tu archivo de recuperación',
+        '<p class="mensaje">Está en tu Drive y solo lo ves tú. Si quieres, imprímelo y guárdalo en un lugar seguro.</p>' +
+        '<p class="mensaje"><a href="' + esc(r.url) + '" target="_blank" rel="noopener">Abrir el archivo en Drive</a></p>',
+        'Cerrar', cerrarModal, { sinCancelar: true });
+    }, function (err) { desbloquearPantalla_(); aviso('No se pudo preparar el archivo: ' + err); });
+  }
+  /** Volver a los datos con el archivo de recuperación. `falta`: la app no los encuentra ahora mismo. */
+  function recuperarDatosUI(falta) {
+    if (pend_.length && !falta && !pendSinClave_) return aviso('Quedan cambios por guardar. Espera a que se guarden y vuelve a intentarlo.');
+    abrirModal('Recuperar mis datos',
+      (falta ? '<p class="mensaje"><b>' + esc(falta) + '</b></p>' : '') +
+      '<p class="mensaje">Busca en tu Drive el archivo «Evaluanda — Recuperación», ábrelo, copia su enlace y pégalo aquí.</p>' +
+      '<p class="mensaje"><a href="https://drive.google.com/drive/search?q=' + encodeURIComponent('title:"Evaluanda — Recuperación"') +
+        '" target="_blank" rel="noopener">Buscarlo en Drive</a></p>' +
+      '<label>Enlace del archivo<input type="text" id="rec-enlace" autocomplete="off" placeholder="https://docs.google.com/…"></label>' +
+      (faltaClave_(falta)
+        ? '<p class="ayuda m-pie">¿No lo encuentras? <button type="button" class="link" onclick="App.empezarSinClaveUI()">Seguir sin la clave</button></p>' : ''),
+      'Recuperar', function () {
+        var enlace = val('rec-enlace').trim();
+        if (!enlace) return aviso('Pega el enlace del archivo.');
+        bloquearPantalla_('Recuperando tus datos…');
+        llamarConFallo_('recuperarConArchivo', [enlace], function () {
+          cerrarModal();
+          recargarDatos_('Datos recuperados', 'Recarga la app para verlos.');
+        }, function (err) { desbloquearPantalla_(); aviso('No se pudo recuperar: ' + err); });
+      });
+  }
+  /** Último recurso: estrenar clave. Las notas siguen; lo cifrado con la anterior no se podrá leer. */
+  function empezarSinClaveUI() {
+    confirmar('Seguir sin la clave',
+      'Tus notas, grupos y clases seguirán ahí, pero los nombres y las observaciones que ya tenías saldrán como «(dato dañado)» ' +
+        'y tendrás que escribirlos de nuevo. Hazlo solo si has buscado bien el archivo. ¿Continuar?',
+      'Seguir sin la clave', function () {
+        bloquearPantalla_('Preparando tu cuaderno…');
+        llamarConFallo_('empezarSinClave', [], function (r) {
+          recargarDatos_(r.recuperada ? 'Clave recuperada' : 'Listo', 'Recarga la app para seguir.');
+        }, function (err) { desbloquearPantalla_(); aviso('No se pudo continuar: ' + err); });
+      });
   }
 
   /** Elegir a qué copia automática volver (las que hay en el Drive del profe). */
@@ -27396,6 +27450,7 @@ var App = (function () {
     guardarNotaInforme: 1 };
   var PEND_REINTENTO_MS_ = 20000;
   var pend_ = [], pendUsuario_ = '', pendEnviando_ = false, pendTimer_ = null;
+  var pendSinClave_ = false; // la cola espera a que se recupere la clave (Recuperacion.gs)
   var pendBloqueo_ = null; // cartel al arrancar con cambios de una sesión anterior
   var pendDescartado_ = false; // en esta tanda se descartó algún cambio (error real)
 
@@ -27404,6 +27459,8 @@ var App = (function () {
   function esFalloRed_(err) {
     return sinRed_() || /NetworkError|HTTP 0/i.test((err && err.message) || '');
   }
+  /** ¿El cuaderno está sin su clave? (texto de Recuperacion.gs) */
+  function faltaClave_(msg) { return /Falta la clave de tu cuaderno/.test(msg || ''); }
   /** ¿Fallo pasajero (red, sesión opaca, servidor ocupado o lento) que se arregla reintentando? */
   function esFalloPasajero_(err) {
     return esFalloRed_(err) || !(err && err.message) ||
@@ -27519,7 +27576,7 @@ var App = (function () {
       // Esta no se guardó: lo que espera turno, si falla, deshace hasta donde deshacía esta.
       if (enVuelo_[clave]) enVuelo_[clave][3] = fallo;
       if (siguiente()) return;
-      if (esFalloPasajero_(err)) encolarTardio_(fn, args, clave); // red u ocupado: a la cola, no se pierde
+      if (esFalloPasajero_(err) || faltaClave_(err.message)) encolarTardio_(fn, args, clave); // red, ocupado o sin clave: a la cola, no se pierde
       else if (fallo) fallo((err && err.message) || 'error');
     }
   }
@@ -27671,7 +27728,8 @@ var App = (function () {
   function enviarPendientes() {
     if (pendEnviando_ || !pend_.length) return;
     if (sinRed_()) return programarPend_();
-    var lote = [], car = 0;
+    pendSinClave_ = false;
+    var lote = [], car = 0, sinClave = '';
     pend_.slice(0, pendTam_).some(function (p) {
       car += JSON.stringify(p.a).length;
       if (lote.length && car > PEND_LOTE_CAR_) return true; // lote de tamaño razonable
@@ -27680,6 +27738,14 @@ var App = (function () {
     pendEnviando_ = true;
     pintarPend_();
     function luego() { pendEnviando_ = false; pintarPend_(); programarPend_(); comprobarSesion_(); }
+    // Falta la clave del cuaderno: la cola se conserva entera, sin reintentos por reloj ni cartel
+    // que tape la app, y se ofrece recuperarla (al recargar después, sale sola).
+    function esperarClave(msg) {
+      pendEnviando_ = false; pendSinClave_ = true;
+      if (pendBloqueo_) { pendBloqueo_.remove(); pendBloqueo_ = null; }
+      pintarPend_();
+      aviso(msg);
+    }
     function quitar(p) {
       var k = pend_.indexOf(p); // si se re-encoló mientras viajaba, la versión nueva sigue
       if (k >= 0) pend_.splice(k, 1);
@@ -27696,6 +27762,7 @@ var App = (function () {
           var x = (rs || [])[n];
           if (!x) return true;
           if ('error' in x) {
+            if (faltaClave_(x.error)) { sinClave = x.error; return true; }
             if (esFalloPasajero_({ message: x.error })) return true;
             descartar(p, x.error);
           } else {
@@ -27704,11 +27771,12 @@ var App = (function () {
           }
         });
         pendGuardar_();
-        if (parar) luego(); else pendHecho_();
+        if (sinClave) esperarClave(sinClave); else if (parar) luego(); else pendHecho_();
       })
       .withFailureHandler(function (err) {
         // Sin red, error opaco (sesión caducada) o servidor ocupado: se conserva y se reintenta.
         if (esFalloPasajero_(err)) return luego();
+        if (faltaClave_(err.message)) return esperarClave(err.message);
         // El lote entero rechazado: se reintenta de uno en uno y solo se
         // descarta el cambio que, él solo, sigue fallando.
         if (lote.length > 1) { pendTam_ = 1; pendEnviando_ = false; return enviarPendientes(); }
@@ -27915,6 +27983,8 @@ var App = (function () {
     var b = document.getElementById('modal-aceptar'); if (b) b.disabled = false;
     var idPermiso = idPermisoFalta_(msg);
     if (idPermiso) return avisoPermiso_(idPermiso); // falta un permiso de Google: se ofrece concederlo
+    var falta = /(Falta la clave de tu cuaderno|No encontramos tu cuaderno ni).*/.exec(msg || '');
+    if (falta && document.getElementById('modal-fondo').hidden) return recuperarDatosUI(falta[0]); // ver Recuperacion.gs (sin tapar lo que haya a medias)
     var t = document.getElementById('toast');
     // Nunca un toast rojo en blanco: algunos fallos (p. ej. la sesión de Google
     // caducada) llegan sin mensaje, y antes se veía solo el cuadrado rojo.
@@ -41043,6 +41113,7 @@ var App = (function () {
     papChip: papChip, verRestaurado: verRestaurado, eliminarPapItem: eliminarPapItem, menuPapelera: menuPapelera,
     menuPapRestaurar: menuPapRestaurar, teclaPapelera: teclaPapelera,
     abrirCopia: abrirCopia, copiaAhoraUI: copiaAhoraUI,
+    verRecuperacionUI: verRecuperacionUI, recuperarDatosUI: recuperarDatosUI, empezarSinClaveUI: empezarSinClaveUI,
     restaurarCopiaUI: restaurarCopiaUI, cambiarCuaderno_: cambiarCuaderno_, confirmarRestaurarCopia_: confirmarRestaurarCopia_,
     abrirMas: abrirMas, cerrarMas: cerrarMas, abrirAcercaDe: abrirAcercaDe,
     toggleCuenta: toggleCuenta, cerrarCuenta: cerrarCuenta,

@@ -6,7 +6,8 @@
  * descifra solo para mostrarlos.
  *
  * La clave vive en las propiedades de usuario del proyecto (NO en la hoja), es
- * única por usuario y se genera la primera vez. Cifrado de flujo tipo CTR
+ * única por usuario y se genera la primera vez; cada profe tiene una copia en
+ * su archivo de recuperación (ver Recuperacion.gs). Cifrado de flujo tipo CTR
  * usando HMAC-SHA256 como función pseudoaleatoria (disponible en Utilities).
  *
  * Cada valor lleva un "nonce" aleatorio propio, de modo que dos nombres iguales
@@ -21,13 +22,14 @@
  * (así los datos importados en claro se muestran bien hasta re-cifrarse).
  *
  * Nota: es seudonimización razonable (protege de la lectura del archivo), no
- * cifrado de extremo a extremo. Si se pierde la clave, los nombres cifrados no
- * se pueden recuperar (las notas sí: usan ids opacos).
+ * cifrado de extremo a extremo. Sin la clave ni su archivo de recuperación, los
+ * nombres cifrados no se pueden leer (las notas sí: usan ids opacos).
  */
 var Cripto = (function () {
 
   var PREFIJO = 'enc:';    // formato antiguo (sin tag): solo se LEE
   var PREFIJO2 = 'enc2:';  // formato actual (con tag de integridad)
+  var DANADO = '(dato dañado)'; // lo que se enseña de un valor que no se puede descifrar
 
   // La clave no cambia durante una ejecución: se lee UNA vez. Antes cada
   // descifrado leía PropertiesService dos veces (flujo + tag), y abrir una
@@ -36,12 +38,18 @@ var Cripto = (function () {
   function clave_() {
     if (claveMemo_) return claveMemo_;
     // Del memo de propiedades (con reintento ante fallos pasajeros de Google).
-    var k = propUsuario_('cifKey');
-    if (!k) {
-      k = Utilities.base64Encode(Utilities.getUuid() + ':' + Utilities.getUuid());
-      ponerPropUsuario_('cifKey', k);
-    }
+    return (claveMemo_ = propUsuario_('cifKey') || Recuperacion.claveQueFalta_());
+  }
+  function nuevaClave_() { return Utilities.base64Encode(Utilities.getUuid() + ':' + Utilities.getUuid()); }
+  /** Pone la clave, en la misma escritura que `otras` propiedades (o todas o ninguna). */
+  function fijarClave_(k, otras) {
+    ponerPropsUsuario_(Object.assign({ cifKey: k }, otras));
     return (claveMemo_ = k);
+  }
+  /** Huella de una clave: la identifica sin revelarla. (Con letra delante: Sheets tomaría un «+» por fórmula.) */
+  function huella_(clave) { return 'h' + hmac_('huella', clave).replace(/[^A-Za-z0-9]/g, '_'); }
+  function hmac_(texto, clave) {
+    return Utilities.base64Encode(Utilities.computeHmacSha256Signature(texto, clave)).slice(0, 12);
   }
 
   function aSigned_(x) { x = x & 0xff; return x > 127 ? x - 256 : x; }
@@ -63,9 +71,11 @@ var Cripto = (function () {
    * dominio separado ("mac:") para que nunca coincida con el flujo. Truncado
    * a 12 caracteres base64 (~9 bytes): sobra para detectar corrupción.
    */
-  function tag_(nonce, b64) {
-    var mac = Utilities.computeHmacSha256Signature('mac:' + nonce + ':' + b64, clave_());
-    return Utilities.base64Encode(mac).slice(0, 12);
+  function tag_(nonce, b64, clave) { return hmac_('mac:' + nonce + ':' + b64, clave || clave_()); }
+  /** ¿Abre `clave` este valor «enc2:»? */
+  function abre_(clave, dato) {
+    var p = String(dato).slice(PREFIJO2.length).split(':');
+    return p.length === 3 && tag_(p[0], p[2], clave) === p[1];
   }
 
   /** Cifra un texto. Devuelve "enc2:<nonce>:<tag>:<base64>" o el original si está vacío. */
@@ -78,6 +88,14 @@ var Cripto = (function () {
     for (var i = 0; i < bytes.length; i++) enc.push(aSigned_((bytes[i] & 0xff) ^ ks[i]));
     var b64 = Utilities.base64Encode(enc);
     return PREFIJO2 + nonce + ':' + tag_(nonce, b64) + ':' + b64;
+  }
+
+  /**
+   * Cifra un texto que sustituye a `antes` (el valor guardado). Si lo que vuelve es el aviso de
+   * dato dañado, se deja el cifrado que había: quizá se pueda leer cuando aparezca su clave.
+   */
+  function cifrarSobre(texto, antes) {
+    return texto === DANADO && /^enc2?:/.test(String(antes)) ? antes : cifrar(texto);
   }
 
   /** XOR del cifrado con el flujo del nonce → texto (común a ambos formatos). */
@@ -98,7 +116,7 @@ var Cripto = (function () {
       if (p.length !== 3) return dato;
       if (tag_(p[0], p[2]) !== p[1]) {
         Logger.log('Cripto: tag inválido (valor corrupto o manipulado)');
-        return '(dato dañado)';
+        return DANADO;
       }
       return abrir_(p[0], p[2]);
     }
@@ -106,8 +124,12 @@ var Cripto = (function () {
     var cuerpo = s.slice(PREFIJO.length);      // formato antiguo, sin tag
     var sep = cuerpo.indexOf(':');
     if (sep < 0) return dato; // formato irreconocible: se devuelve tal cual
-    return abrir_(cuerpo.slice(0, sep), cuerpo.slice(sep + 1));
+    var t = abrir_(cuerpo.slice(0, sep), cuerpo.slice(sep + 1));
+    return t.indexOf('\uFFFD') < 0 ? t : DANADO; // con otra clave salen bytes que no son texto
   }
 
-  return { cifrar: cifrar, descifrar: descifrar };
+  return {
+    cifrar: cifrar, cifrarSobre: cifrarSobre, descifrar: descifrar, DANADO: DANADO,
+    nuevaClave_: nuevaClave_, fijarClave_: fijarClave_, huella_: huella_, abre_: abre_
+  };
 })();

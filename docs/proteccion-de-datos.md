@@ -17,12 +17,14 @@ informe jurídico**: la decisión es del centro.
 | Grupos, notas, asistencia, observaciones e informes | En una hoja de cálculo, en el Drive de cada docente |
 | Fotos del alumnado o de sus trabajos (si se usan) | En el Drive de cada docente, sin compartir |
 | Copias de seguridad (una al día; se guardan las 7 últimas) | En el Drive de cada docente |
+| Archivo de recuperación: la clave que abre los nombres y las observaciones | En el Drive de cada docente, aparte del cuaderno y sin compartir |
 | Programaciones, claustro y fichas de diversidad (si se usan) | En archivos compartidos entre las personas que participan |
 
 ## Qué está protegido y qué no
 
 - **Los nombres y las observaciones se guardan cifrados.** Si alguien abriera la hoja por error, no podría leerlos. La app
-  sí puede, porque tiene que mostrarlos.
+  sí puede, porque tiene que mostrarlos. También podría quien tuviera a la vez el cuaderno y el archivo de recuperación:
+  por eso no hay que compartirlo.
 - **Las notas y las fotos no están cifradas.** Las protege la cuenta de Google de cada docente.
 - **Las fichas de diversidad tampoco están cifradas**, y son lo más delicado. Solo las ven las personas elegidas y quienes
   tengan el cargo de administración o jefatura dentro de la app.

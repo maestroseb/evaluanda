@@ -220,7 +220,7 @@ global.PropertiesService = { getUserProperties: function () {
   return {
     getProperty: function (k) { return almacenProps[k] || null; },
     getProperties: function () { return Object.assign({}, almacenProps); },
-    setProperty: function (k, v) { almacenProps[k] = v; }
+    setProperties: function (o) { Object.keys(o).forEach(function (k) { this.setProperty(k, o[k]); }, this); }, setProperty: function (k, v) { almacenProps[k] = v; }
   };
 } };
 global.Logger = { log: function () {} };
@@ -228,7 +228,7 @@ global.Logger = { log: function () {} };
 // (En un ámbito propio: otros apartados definen su propio propUsuario_ de prueba.)
 var datosSrcC = fs.readFileSync(path.join(RAIZ, 'Datos.gs'), 'utf8');
 var propsC = new Function(['var propsUsuarioMemo_ = null;', bloque(datosSrcC, 'function reintentar_('), bloque(datosSrcC, 'function propUsuario_('),
-  bloque(datosSrcC, 'function ponerPropUsuario_('), 'return { reintentar_: reintentar_, propUsuario_: propUsuario_, ponerPropUsuario_: ponerPropUsuario_ };'].join('\n'))();
+  bloque(datosSrcC, 'function ponerPropsUsuario_('), 'return { reintentar_: reintentar_, propUsuario_: propUsuario_, ponerPropsUsuario_: ponerPropsUsuario_ };'].join('\n'))();
 (function (reintentar_) {
   var esperas = [], intentos = 0, sleepAntes = global.Utilities.sleep;
   global.Utilities.sleep = function (ms) { esperas.push(ms); };
@@ -243,8 +243,9 @@ var propsC = new Function(['var propsUsuarioMemo_ = null;', bloque(datosSrcC, 'f
 // Cripto es un módulo IIFE: se extrae desde su declaración hasta el })();
 var criptoSrc = fs.readFileSync(path.join(RAIZ, 'Cripto.gs'), 'utf8');
 var iniC = criptoSrc.indexOf('var Cripto');
-var Cripto = new Function('propUsuario_', 'ponerPropUsuario_', criptoSrc.slice(iniC, criptoSrc.indexOf('})();', iniC) + 5) + '\nreturn Cripto;')(
-  propsC.propUsuario_, propsC.ponerPropUsuario_);
+var Cripto = new Function('propUsuario_', 'ponerPropsUsuario_', criptoSrc.slice(iniC, criptoSrc.indexOf('})();', iniC) + 5) + '\nreturn Cripto;')(
+  propsC.propUsuario_, propsC.ponerPropsUsuario_);
+Cripto.fijarClave_(Cripto.nuevaClave_()); // sin clave la pide a Recuperacion.gs (tools/maqueta/pruebas/clave.js)
 
 var nombres = ['García Pérez, Lucía', 'Ye, Xin Yi (Sofía)', 'Ñoño Ávila, José'];
 nombres.forEach(function (n) {
@@ -1082,7 +1083,7 @@ ok(normalizarTramoNL_({ dia: 0, color: 'rojo' }, {}).color === '#6b7280', 'un co
 // ════════════════════════════════════════════════════════════════════
 console.log('\n10. Cifrado incremental del alumnado (editar lista)');
 var clasesSrc = fs.readFileSync(path.join(RAIZ, 'Clases.gs'), 'utf8');
-eval(bloque(clasesSrc, 'function serializarReusando_('));
+eval(bloque(clasesSrc, 'function ponerMarcasCif_(') + bloque(clasesSrc, 'function serializarReusando_('));
 var ctA = Cripto.cifrar('García, Ana'), ctB = Cripto.cifrar('López, Beto');
 var cifPrev = { a1: ctA, a2: ctB }, planoPrev = { a1: 'García, Ana', a2: 'López, Beto' };
 var salida = JSON.parse(serializarReusando_(
@@ -2111,7 +2112,7 @@ console.log('\n25. Notas y comentarios: bloques que no caben en una celda, guard
   ok(lk.tomas === 1 && lk.sueltas === 1 && (tomar('x').releaseLock(), lk.tomas === 2 && lk.sueltas === 2),
     'lock reentrante: el nivel externo lo suelta y la siguiente toma vuelve a pedirlo');
   var N = new Function('HOJAS', 'Datos', 'Cripto', 'tomarLockUsuario_', 'CacheService', notasSrc + '\nreturn Notas;')(
-    { NOTAS: 'n' }, D, { cifrar: function (t) { return 'enc:' + t; }, descifrar: function (t) { return String(t).replace(/^enc:/, ''); } },
+    { NOTAS: 'n' }, D, { cifrarSobre: function (t) { return 'enc:' + t; }, descifrar: function (t) { return String(t).replace(/^enc:/, ''); } },
     tomar,
     { getUserCache: function () { return { get: function (k) { return cache[k] || null; }, put: function (k, v) { cache[k] = v; } }; } });
   var ssN = { getSheetByName: function () { return shN2; } };
@@ -2141,6 +2142,7 @@ console.log('\n26. Escrituras de clase: una sola llamada en vuelo por casilla');
   var llamadas = [], cola = [], pend_ = [], enVuelo_ = {};
   function sinRed_() { return false; }
   function esFalloPasajero_(e) { return /red/.test(e.message); }
+  function faltaClave_() { return false; }
   function encolar_(fn, args, k) { cola.push([k, args[0]]); }
   function encolarTardio_(fn, args, k) { cola.push([k, args[0]]); }
   // servidor_ falso: apunta cada llamada y deja resolverla a mano (ok/ko).
@@ -2197,6 +2199,7 @@ console.log('\n26b. Lote en curso: escrituras que coinciden, en una llamada');
   function corre() { var t = timers.slice(); timers.length = 0; t.forEach(function (x) { if (x.f) x.f(); }); }
   function sinRed_() { return false; }
   function esFalloPasajero_(e) { return !(e && e.message) || /red|ocupad/.test(e.message); }
+  function faltaClave_() { return false; }
   function encolar_(fn, args, k) { pend_ = pend_.filter(function (p) { return p.k !== k; }); pend_.push({ k: k, fn: fn, a: args }); cola.push([k, args[0]]); }
   function encolarTardio_(fn, args, k) { encolar_(fn, args, k); }
   function servidor_() {

@@ -60,7 +60,14 @@ var Apuntes = (function () {
       var sh = hoja_(ss);
       var n = Datos.filaDeId_(sh, id);
       if (n < 0) sh.appendRow(fila);
-      else sh.getRange(n, 1, 1, 6).setValues([fila]);
+      else {
+        if (a.titulo === Cripto.DANADO || html === Cripto.DANADO) {
+          var antes = sh.getRange(n, 1, 1, 6).getValues()[0];
+          if (a.titulo === Cripto.DANADO) fila[1] = Cripto.cifrarSobre(a.titulo, antes[1]);
+          fila[4] = html === Cripto.DANADO ? Cripto.cifrarSobre(html, antes[4]) : cifrado;
+        }
+        sh.getRange(n, 1, 1, 6).setValues([fila]);
+      }
       return { id: id, t: t };
     });
   }

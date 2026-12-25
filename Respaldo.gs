@@ -248,27 +248,15 @@ function copiaDeSeguridadAhora() {
 /**
  * Recuperación manual: vuelve a apuntar la app a un cuaderno existente por su id
  * (p. ej. si por un fallo se creó uno vacío y el bueno sigue en tu Drive; su id
- * queda guardado en la propiedad 'cuadernoIdHuerfano'). Verifica que el id abre
- * y que parece un cuaderno de Evaluanda (tiene la pestaña _meta) ANTES de
- * cambiar nada, para no dejar la app apuntando a un archivo cualquiera. Desde
+ * queda guardado en la propiedad 'cuadernoIdHuerfano'). Comprueba ANTES de cambiar
+ * nada que es un cuaderno suyo y que se tiene su clave (Recuperacion.adoptar_). Desde
  * Copia de seguridad → Restaurar («Volver a mi cuaderno») o desde el
  * editor de Apps Script. Devuelve el id anterior y el nuevo.
  */
 function revincularCuaderno(id) {
   id = String(id || '').trim();
   if (!id) throw new Error('Falta el id del cuaderno al que revincular.');
-  var ss = SpreadsheetApp.openById(id); // lanza si no se puede abrir
-  if (!ss.getSheetByName(HOJAS.META)) {
-    throw new Error('Ese id no parece un cuaderno de Evaluanda (sin pestaña _meta).');
-  }
-  var props = PropertiesService.getUserProperties();
-  var previo = leerCuadernoId_(props);
-  if (previo && previo !== id) props.setProperty('cuadernoIdHuerfano', previo);
-  guardarCuadernoId_(props, id);
-  Respaldo.dejarDeSerCopia_(props, id, ss); // por si lo era: la poda no debe tirarlo
-  props.deleteProperty('cuadernoRecuperado'); // ya no usa la copia que adoptó la app
-  props.deleteProperty('esquemaOk'); // que el próximo arranque re-verifique el esquema
-  return { ok: true, cuadernoId: id, anterior: previo };
+  return Recuperacion.adoptar_(id);
 }
 
 /**

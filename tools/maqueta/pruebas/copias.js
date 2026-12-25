@@ -25,7 +25,7 @@ function mundo(n, vacio) {
       if (retocar) retocar(ref);
       try { return { r: fn(ref) }; } catch (e) { return { error: String(e && e.message || e) }; }
     },
-    vivas: function () { return Object.keys(M.st.drive || {}).filter(function (id) { return M.st.ss[id] && !M.st.drive[id].trashed; }); },
+    vivas: function () { return Object.keys(M.st.drive || {}).filter(function (id) { return M.st.ss[id] && !M.st.drive[id].trashed && !/Recuperación/.test(M.st.ss[id].name); }); },
     lista: function () { return JSON.parse(M.props().respaldos || '[]').map(function (c) { return c.id; }); },
     dia: function (retocar) { reloj += 24 * H; return M.ej(function (c) { return c.respaldoAutomatico(); }, retocar); }
   };
@@ -48,7 +48,7 @@ var car = m.props().carpetaRespaldos, cuad = m.props().cuadernoId;
 ok(m.vivas().length === 7 && m.vivas().every(function (id) { return m.st.drive[id].parents[0] === car; }), '30 días: 7 copias vivas, todas en la carpeta');
 ok(m.lista().length === 7 && JSON.stringify(m.lista().slice().sort()) === JSON.stringify(m.vivas().sort()), 'la lista para restaurar son esas 7');
 ok(datos(m.st.ss[m.lista()[0]]) === datos(m.st.ss[cuad]), 'la copia tiene las mismas pestañas y datos');
-ok(Object.keys(m.st.ss).length === 31, 'nada más suelto');
+ok(Object.keys(m.st.ss).length === 32, 'nada más suelto (salvo el archivo de recuperación)');
 var n0 = m.vivas().length; m.ej(function (c) { return c.respaldoAutomatico(); });
 ok(m.lista().length === 7 && n0 === 7, 'el mismo día no se repite');
 

@@ -187,8 +187,10 @@ var Clases = (function () {
       nuevos.forEach(function (a) {
         if ((!a.marcas || !a.marcas.length) && marcasPorId[a.id]) a.marcas = marcasPorId[a.id];
       });
-      var antes = {};
+      var antes = {}, cifradas = {};
       previos.forEach(function (a) { antes[a.id] = a; });
+      bajasPrevias.concat(previos).forEach(function (a) { cifradas[a.id] = a.marcasCif; });
+      nuevos.forEach(function (a) { if (cifradas[a.id]) a.marcasCif = cifradas[a.id]; }); // ilegibles: se conservan
       // Una lista que partía de un nombre ya viejo (otra pestaña, otro grupo) no lo devuelve.
       var sinTocar = {};
       (alumnos || []).forEach(function (a) { if (a && a.id && a.antes && a.antes === a.nombre) sinTocar[a.id] = true; });
@@ -435,7 +437,9 @@ var Clases = (function () {
   function leerClassroom_(celda) {
     try {
       var v = JSON.parse(celda.getValue() || '{}');
-      return { c: v.c || '', m: v.m ? JSON.parse(Cripto.descifrar(v.m) || '{}') : {} };
+      var m = Cripto.descifrar(v.m);
+      if (m === Cripto.DANADO) return { c: v.c || '', m: {}, ilegible: true };
+      return { c: v.c || '', m: v.m ? JSON.parse(m || '{}') : {} };
     } catch (e) { return { c: '', m: {} }; }
   }
   function classroom_(ss, claseId) { return leerClassroom_(fila12_(ss, claseId)); }
@@ -443,6 +447,7 @@ var Clases = (function () {
    *  al mapa guardado (que se descarta si el curso es otro). Una lectura, una escritura. */
   function vincularClassroom_(ss, claseId, courseId, cambios) {
     var celda = fila12_(ss, claseId), v = leerClassroom_(celda);
+    if (v.ilegible && v.c === courseId && !Object.keys(cambios || {}).length) return; // no se borra lo que no se pudo leer
     var mapa = v.c === courseId ? v.m : {};
     Object.keys(cambios || {}).forEach(function (alId) {
       if (cambios[alId]) mapa[alId] = String(cambios[alId]); else delete mapa[alId];
@@ -508,13 +513,19 @@ var Clases = (function () {
     return out;
   }
 
+  /** Marcas de `a` cifradas en `o` (son pequeñas: cada vez, sin reusar). Las que no se
+   *  pudieron leer (marcasCif) vuelven tal cual estaban. */
+  function ponerMarcasCif_(o, a) {
+    if (a.marcas && a.marcas.length) o.marcas = Cripto.cifrar(JSON.stringify(a.marcas));
+    else if (a.marcasCif) o.marcas = a.marcasCif;
+  }
   /** Serializa el alumnado cifrando los nombres (LOPD: ilegibles en la hoja).
    * El `nivel` (curso, no personal) va en claro cuando existe. */
   function serializar_(alumnos) {
     return JSON.stringify((alumnos || []).map(function (a) {
       var o = { id: a.id, nombre: Cripto.cifrar(a.nombre) };
       if (a.nivel) o.nivel = a.nivel;
-      if (a.marcas && a.marcas.length) o.marcas = Cripto.cifrar(JSON.stringify(a.marcas));
+      ponerMarcasCif_(o, a);
       return o;
     }));
   }
@@ -532,11 +543,10 @@ var Clases = (function () {
       // Solo se reutiliza el formato ACTUAL (enc2:) y si el nombre no cambió; así
       // los nombres en texto plano o formato antiguo se re-cifran (se actualizan).
       var nom = (ct != null && String(ct).indexOf('enc2:') === 0 && planoPorId[a.id] === a.nombre)
-        ? ct : Cripto.cifrar(a.nombre);
+        ? ct : Cripto.cifrarSobre(a.nombre, ct);
       var o = { id: a.id, nombre: nom };
       if (a.nivel) o.nivel = a.nivel;
-      // Las marcas son pequeñas y cambian poco: se cifran cada vez (sin reusar).
-      if (a.marcas && a.marcas.length) o.marcas = Cripto.cifrar(JSON.stringify(a.marcas));
+      ponerMarcasCif_(o, a);
       return o;
     }));
   }
@@ -545,7 +555,7 @@ var Clases = (function () {
     return parse_(json).map(function (a) {
       var o = { id: a.id, nombre: Cripto.descifrar(a.nombre) };
       if (a.nivel) o.nivel = a.nivel;
-      if (a.marcas) { var mm = leerMarcas_(a.marcas); if (mm.length) o.marcas = mm; }
+      if (a.marcas) { var mm = leerMarcas_(a.marcas); if (mm.length) o.marcas = mm; else if (Cripto.descifrar(a.marcas) === Cripto.DANADO) o.marcasCif = a.marcas; }
       return o;
     });
   }

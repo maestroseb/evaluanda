@@ -67,16 +67,16 @@ var Notas = (function () {
     var lock = tomarLockUsuario_('No se pudieron guardar las notas (ocupado). Reintenta.');
     try {
       var sh = hoja_(ss), b = Datos.leerBloque_(sh, unidadId);
-      var mias = limpiar_(items);
+      var mias = limpiar_(items), crudo = parse_(b.json);
       if (base) {
-        var guardado = descifrarTextos_(parse_(b.json)), antes = JSON.stringify(guardado);
+        var guardado = descifrarTextos_(crudo), antes = JSON.stringify(guardado);
         mias = fundir_(guardado, limpiar_(base), mias);
         if (b.fila > 0 && JSON.stringify(mias) === antes) {
           var igual = rev_(unidadId);
           return { ok: true, rev: igual, prev: igual };
         }
       }
-      Datos.escribirBloque_(sh, b, unidadId, JSON.stringify(cifrarTextos_(mias)));
+      Datos.escribirBloque_(sh, b, unidadId, JSON.stringify(cifrarTextos_(mias, crudo)));
       // `prev` (la revisión que había): si es la que el cliente ya conocía, nadie
       // más ha guardado entre medias y no necesita releer la rejilla.
       var prev = rev_(unidadId);
@@ -250,13 +250,16 @@ var Notas = (function () {
       var m = items[actId] || {}, mm = {};
       Object.keys(m).forEach(function (alId) {
         var v = m[alId];
-        mm[alId] = (typeof v === 'string') ? fn(v) : v;
+        mm[alId] = (typeof v === 'string') ? fn(v, actId, alId) : v;
       });
       out[actId] = mm;
     });
     return out;
   }
-  function cifrarTextos_(items) { return mapaTextos_(items, Cripto.cifrar); }
+  /** `antes` (si lo hay): el blob crudo al que sustituye; sus textos ilegibles se conservan. */
+  function cifrarTextos_(items, antes) {
+    return mapaTextos_(items, function (v, actId, alId) { return Cripto.cifrarSobre(v, ((antes || {})[actId] || {})[alId]); });
+  }
   function descifrarTextos_(items) { return mapaTextos_(items, Cripto.descifrar); }
   /** JSON del blob con los textos en claro (para copias y traspasos). */
   function jsonEnClaro_(json) { return JSON.stringify(descifrarTextos_(parse_(json))); }

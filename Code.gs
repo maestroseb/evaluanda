@@ -1328,6 +1328,8 @@ function perfilOpenId_() {
  * llevan sin copia si está fallando (0: todo bien).
  */
 function respaldoAutomatico() {
+  try { Recuperacion.asegurar_(); } // el archivo de recuperación, si falta (ver Recuperacion.gs)
+  catch (e0) { Logger.log('Recuperacion.asegurar_: ' + e0); }
   try { return Respaldo.siToca_(abrirCuaderno_); }
   catch (e) { Logger.log('respaldoAutomatico: ' + e); return 0; }
 }

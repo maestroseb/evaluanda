@@ -78,10 +78,10 @@ var Informes = (function () {
       // —que ya venían cifrados de la hoja— se cifraban otra vez en cada guardado.
       var datos = parse_(b.json);
       // Limpia el registro del alumno/a: solo campos con texto, recortados.
-      var reg = {};
+      var reg = {}, antes = datos[alumnoId] || {};
       CAMPOS.forEach(function (k) {
         var v = notas && notas[k];
-        if (v != null && String(v).trim() !== '') reg[k] = Cripto.cifrar(String(v).trim().slice(0, MAX));
+        if (v != null && String(v).trim() !== '') reg[k] = Cripto.cifrarSobre(String(v).trim().slice(0, MAX), antes[k]);
       });
       if (Object.keys(reg).length) { reg.t = Date.now(); datos[alumnoId] = reg; }
       else delete datos[alumnoId];
