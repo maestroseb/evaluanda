@@ -6415,6 +6415,7 @@ var App = (function () {
     bloquearPantalla_('Haciendo copia…');
     llamarConFallo_('copiaDeSeguridadAhora', [], function (r) {
       desbloquearPantalla_();
+      if (r && r.enCurso) return avisoOk('Ya se está haciendo la copia de hoy. Tarda cerca de un minuto.');
       avisoOk('Copia guardada en tu Drive' + (r && r.fecha ? ' (' + r.fecha + ')' : '') + '.');
     }, function (err) { desbloquearPantalla_(); aviso('No se pudo hacer la copia: ' + err); });
   }

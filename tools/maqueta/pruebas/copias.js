@@ -70,7 +70,7 @@ ok(Object.keys(m.st.drive).filter(function (x) { return /^dir_/.test(x); }).leng
 reloj += 24 * H;
 var cortada = m.ej(function (c) { return c.Drive.Files.create({ name: 'a medias', mimeType: 'application/vnd.google-apps.spreadsheet', parents: [car] }).id; }).r;
 m.props().respaldoCurso = JSON.stringify({ t: reloj, id: cortada });
-ok(/Ya se está haciendo/.test(m.ej(function (c) { return c.copiaDeSeguridadAhora(); }).error), 'con una copia en marcha, no empieza otra');
+ok(m.ej(function (c) { return c.copiaDeSeguridadAhora(); }).r.enCurso && /Ya se está haciendo/.test(m.ej(function (c) { return c.restaurarRespaldo(m.lista()[0]); }).error), 'con una copia en marcha, no empieza otra');
 reloj += 2 * H; m.ej(function (c) { c.respaldoAutomatico(); });
 ok(m.st.drive[cortada].trashed && m.vivas().length === 7 && m.lista().indexOf(cortada) < 0, 'la que se cortó se retira en la siguiente');
 

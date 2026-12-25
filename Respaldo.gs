@@ -54,8 +54,8 @@ var Respaldo = (function () {
     var props = PropertiesService.getUserProperties(), ahora = Date.now();
     var ultimo = Number(props.getProperty('ultimoRespaldo') || 0);
     if (ahora - ultimo < HORAS_MIN * 3600000) return 0;
+    if (enCurso_(props)) return 0;
     var curso = leer_(props, 'respaldoCurso', null);
-    if (curso && ahora - curso.t < CORTADA_MS) return 0;
     if (curso) anotarFallo_(props, curso.t); // la cortó el tope de tiempo de Apps Script: no pasó por el catch
     if (ahora - (leer_(props, 'respaldoFallo', {}).t || 0) < 3600000) return 0;
     try { hacer_(abrir(), props); return 0; }
@@ -85,7 +85,7 @@ var Respaldo = (function () {
     var file = null;
     conLock_(function () {
       var previa = leer_(props, 'respaldoCurso', null);
-      if (previa && Date.now() - previa.t < CORTADA_MS) throw new Error('Ya se está haciendo una copia. Espera un momento.');
+      if (enCurso_(props)) throw new Error('Ya se está haciendo una copia. Espera un momento.');
       if (previa && previa.id) props.setProperty('respaldosPend', JSON.stringify(leer_(props, 'respaldosPend', []).concat(previa.id)));
       props.setProperty('respaldoCurso', JSON.stringify({ t: Date.now() }));
     });
@@ -134,6 +134,12 @@ var Respaldo = (function () {
   /** Fuerza una copia ahora (uso manual). Devuelve info de la copia. */
   function ahora_(ss, sinPoda) {
     return hacer_(ss, PropertiesService.getUserProperties(), sinPoda);
+  }
+
+  /** ¿Se está haciendo una copia ahora mismo (p. ej. la diaria, al abrir la app)? */
+  function enCurso_(props) {
+    var c = leer_(props, 'respaldoCurso', null);
+    return !!c && Date.now() - c.t < CORTADA_MS;
   }
 
   /** Copias registradas, SIEMPRE de más reciente a más antigua. */
@@ -226,13 +232,14 @@ var Respaldo = (function () {
   }
 
   return {
-    siToca_: siToca_, ahora_: ahora_, listar_: listar_, restaurar_: restaurar_,
+    siToca_: siToca_, ahora_: ahora_, enCurso_: enCurso_, listar_: listar_, restaurar_: restaurar_,
     ultimaUtil_: ultimaUtil_, dejarDeSerCopia_: dejarDeSerCopia_
   };
 })();
 
-/** Copia de seguridad manual: botón «Hacer copia ahora» (o desde el editor). */
+/** Copia de seguridad manual: botón «Hacer copia ahora» (o desde el editor). { enCurso } si ya hay una en marcha. */
 function copiaDeSeguridadAhora() {
+  if (Respaldo.enCurso_(PropertiesService.getUserProperties())) return { enCurso: true };
   var r = Respaldo.ahora_(abrirCuaderno_());
   Logger.log('Copia creada: ' + (r && r.fecha));
   return r;
