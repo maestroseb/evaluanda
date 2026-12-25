@@ -412,7 +412,7 @@ var App = (function () {
    * Tareas de mantenimiento del arranque, en 2º plano y con unos segundos de
    * margen para no competir con la vista inicial ni con la primera precarga:
    * copia de seguridad automática (máx. 1/día) y ping al contador de uso (1/día
-   * por usuario; sin efecto si está apagado). Ninguna pinta nada.
+   * por usuario; sin efecto si está apagado). Solo se avisa si las copias llevan días fallando.
    */
   function tareasFondoArranque_() {
     // Solo se llama si toca según las marcas del estado (el servidor lo vuelve a
@@ -423,7 +423,7 @@ var App = (function () {
     var uso = e.usoRegistro !== false && e.usoPing !== hoy;
     setTimeout(function () {
       if (respaldo) llamarSilencioso('respaldoAutomatico', [], function (dias) {
-        if (dias > 0) aviso('Llevas ' + dias + ' días sin copia de seguridad porque está fallando. Prueba en Copia de seguridad → Hacer copia ahora.');
+        if (dias > 0) aviso('Las copias de seguridad llevan ' + dias + ' días fallando. Prueba en Copia de seguridad → Hacer copia ahora.');
       });
       if (uso) llamarSilencioso('registrarUso', [], function () {});
       reanudarApuntes_(); // notas que quedaron sin enviar la vez anterior
@@ -6440,26 +6440,30 @@ var App = (function () {
       abrirModal('Restaurar una copia de seguridad',
         '<p class="mensaje">Elige a qué copia volver. Antes se guarda tu estado actual: ' +
         '<b>no pierdes nada</b> aunque te equivoques.</p><div class="copia-lista">' + botones + '</div>' +
-          (ant ? '<p class="mensaje"><b>Hay un cuaderno anterior.</b> ' +
-            (ant.desde ? 'El ' + esc(ant.desde.split('-').reverse().join('/')) + ' la app no pudo abrirlo y pasó a usar una copia. ' : '') +
+          (ant ? '<p class="mensaje"><b>' + (ant.desde
+            ? 'El ' + esc(ant.desde.split('-').reverse().join('/')) + ' la app no pudo abrir tu cuaderno</b> y pasó a usar una copia. '
+            : 'Tienes otro cuaderno</b>, el que usabas antes de cambiar. ') +
             '<a href="' + esc(ant.url) + '" target="_blank" rel="noopener">Verlo en Drive</a></p>' +
-            '<div class="copia-lista"><button type="button" class="btn copia-opt" onclick="App.volverCuadernoAnterior_(\'' + esc(ant.id) + '\')">' +
-            svgUI('restaurar') + ' Volver a mi cuaderno anterior</button></div>' : '') +
-          '<p class="ayuda">Las copias están en la carpeta «Evaluanda — Copias» de tu Drive. Las hechas hasta diciembre de 2026 pueden estar ' +
-            'sueltas en Mi unidad y la app no puede borrarlas: <a href="https://drive.google.com/drive/search?q=' +
-            encodeURIComponent('title:"Cuaderno — Copia"') + '" target="_blank" rel="noopener">búscalas en Drive</a> y borra las que no salgan en esta lista.</p>',
+            '<div class="copia-lista"><button type="button" class="btn copia-opt" onclick="App.cambiarCuaderno_(\'' + esc(ant.id) + '\')">' +
+            svgUI('restaurar') + (ant.desde ? ' Volver a mi cuaderno' : ' Cambiar al otro cuaderno') + '</button></div>' : '') +
+          (lista.length && !ant ? '<p class="ayuda">Las copias están en la carpeta «Evaluanda — Copias» de tu Drive. Las hechas hasta ' +
+            'diciembre de 2026 pueden estar sueltas en Mi unidad y la app no puede borrarlas: <a href="https://drive.google.com/drive/search?q=' +
+            encodeURIComponent('title:"Cuaderno — Copia"') + '" target="_blank" rel="noopener">búscalas en Drive</a> y, si tus datos están bien, ' +
+            'borra las que no salgan en esta lista.</p>' : ''),
         'Cerrar', cerrarModal, { sinCancelar: true });
     });
   }
-  /** Vuelve al cuaderno que se usaba antes de que la app lo cambiara por una copia. */
-  function volverCuadernoAnterior_(id) {
-    confirmar('Volver a mi cuaderno anterior',
-      'Verás los datos de tu cuaderno anterior. Lo que hayas anotado en el actual no se mezcla ni se borra: ' +
-        'podrás volver a él desde aquí mismo. ¿Continuar?',
-      'Volver', function () {
+  /** Pasa a usar el otro cuaderno (el de antes de que la app o el profe lo cambiaran). */
+  function cambiarCuaderno_(id) {
+    // Lo que falta por enviar es del cuaderno actual: no debe acabar en el otro.
+    if (pend_.length) return aviso('Quedan cambios por guardar. Espera a que se guarden y vuelve a intentarlo.');
+    confirmar('Cambiar de cuaderno',
+      'Verás los datos del otro cuaderno. Lo que hayas anotado en el actual no se mezcla ni se borra: ' +
+        'podrás volver a él desde aquí mismo. Si usas el conector de IA, descárgalo de nuevo después. ¿Continuar?',
+      'Cambiar', function () {
         bloquearPantalla_('Cambiando de cuaderno…');
         llamarConFallo_('revincularCuaderno', [id], function () {
-          recargarDatos_('Cuaderno cambiado', 'Ya usas tu cuaderno anterior. Recarga la app para verlo.');
+          recargarDatos_('Cuaderno cambiado', 'Recarga la app para ver tus datos.');
         }, function (err) { desbloquearPantalla_(); aviso('No se pudo cambiar: ' + err); });
       });
   }
@@ -41038,7 +41042,7 @@ var App = (function () {
     papChip: papChip, verRestaurado: verRestaurado, eliminarPapItem: eliminarPapItem, menuPapelera: menuPapelera,
     menuPapRestaurar: menuPapRestaurar, teclaPapelera: teclaPapelera,
     abrirCopia: abrirCopia, copiaAhoraUI: copiaAhoraUI,
-    restaurarCopiaUI: restaurarCopiaUI, volverCuadernoAnterior_: volverCuadernoAnterior_, confirmarRestaurarCopia_: confirmarRestaurarCopia_,
+    restaurarCopiaUI: restaurarCopiaUI, cambiarCuaderno_: cambiarCuaderno_, confirmarRestaurarCopia_: confirmarRestaurarCopia_,
     abrirMas: abrirMas, cerrarMas: cerrarMas, abrirAcercaDe: abrirAcercaDe,
     toggleCuenta: toggleCuenta, cerrarCuenta: cerrarCuenta,
     irAAjustes: irAAjustes, irASeccionAjustes: irASeccionAjustes, reintentarAjuste: reintentarAjuste,

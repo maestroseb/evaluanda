@@ -297,9 +297,9 @@ function abrirCuadernoSinMemo_() {
         // Teníamos un id guardado y NO abre. NUNCA damos por hecho que "ya no
         // existe": openById también lanza por fallos transitorios (backend de
         // Drive/Sheets caído, timeout, límite de cuota, permisos que aún se
-        // propagan tras un despliegue…). Solo se sigue si Drive CONFIRMA que el
+        // propagan tras un despliegue…). Solo se sigue si Sheets CONFIRMA que el
         // archivo ya no existe. Ante cualquier duda, se avisa y NO se toca nada:
-        // el id se conserva y el arranque se recupera solo en cuanto Drive vuelva
+        // el id se conserva y el arranque se recupera solo en cuanto Google vuelva
         // a responder.
         if (!Datos.cuadernoConfirmadoInexistente_(id)) {
           throw new Error(
@@ -319,10 +319,11 @@ function abrirCuadernoSinMemo_() {
     // (por un hipo de Drive, un archivo que desaparece, lo que sea) nunca se
     // convierte en "se han borrado mis datos" mientras exista una copia. La copia
     // adoptada se renombra y sale de la lista de copias (deja de ser copia).
-    var rec = Respaldo.adoptarUltimaCopia_(props);
+    var rec = Respaldo.ultimaUtil_();
     if (rec) {
       Datos.asegurarEsquema_(rec.ss);
       guardarCuadernoId_(props, rec.id);
+      Respaldo.dejarDeSerCopia_(props, rec.id, rec.ss); // con el puntero ya guardado: un corte no la pierde
       props.setProperty('cuadernoRecuperado', new Date().toISOString() + ' (copia ' + rec.fecha + ')');
       return rec.ss;
     }
@@ -334,8 +335,8 @@ function abrirCuadernoSinMemo_() {
       throw new Error(
         'No encontramos tu cuaderno ni una copia para recuperarlo automáticamente. '
         + 'NO se ha creado uno nuevo, para no perder nada. Avísanos con tu usuario: '
-        + 'tus copias de seguridad siguen en tu Drive (carpeta «'
-        + CONFIG.NOMBRE_APP + ' — Copias»).');
+        + 'tus copias de seguridad siguen en tu Drive (en la carpeta «'
+        + CONFIG.NOMBRE_APP + ' — Copias» o sueltas en Mi unidad).');
     }
 
     var nuevo = SpreadsheetApp.create(CONFIG.NOMBRE_CUADERNO);
@@ -377,30 +378,6 @@ function huboCuadernoAntes_(props) {
             props.getProperty('esquemaOk') ||
             props.getProperty('cuadernoRecuperado') ||
             (resp && resp !== '[]'));
-}
-
-/**
- * Recuperación manual: vuelve a apuntar la app a un cuaderno existente por su id
- * (p. ej. si por un fallo se creó uno vacío y el bueno sigue en tu Drive; su id
- * queda guardado en la propiedad 'cuadernoIdHuerfano'). Verifica que el id abre
- * y que parece un cuaderno de Evaluanda (tiene la pestaña _meta) ANTES de
- * cambiar nada, para no dejar la app apuntando a un archivo cualquiera. Desde
- * Copia de seguridad → Restaurar («Volver a mi cuaderno anterior») o desde el
- * editor de Apps Script. Devuelve el id anterior y el nuevo.
- */
-function revincularCuaderno(id) {
-  id = String(id || '').trim();
-  if (!id) throw new Error('Falta el id del cuaderno al que revincular.');
-  var ss = SpreadsheetApp.openById(id); // lanza si no se puede abrir
-  if (!ss.getSheetByName(HOJAS.META)) {
-    throw new Error('Ese id no parece un cuaderno de Evaluanda (sin pestaña _meta).');
-  }
-  var props = PropertiesService.getUserProperties();
-  var previo = leerCuadernoId_(props);
-  if (previo && previo !== id) props.setProperty('cuadernoIdHuerfano', previo);
-  guardarCuadernoId_(props, id);
-  props.deleteProperty('esquemaOk'); // que el próximo arranque re-verifique el esquema
-  return { ok: true, cuadernoId: id, anterior: previo };
 }
 
 /**

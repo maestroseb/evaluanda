@@ -57,7 +57,9 @@ function carpetaDrive_(clave, nombre, props) {
     try {
       var meta = Drive.Files.get(id, { fields: 'id,trashed' });
       if (meta && !meta.trashed) return (_carpetasDriveMemo[clave] = id);
-    } catch (e) { if (!noEncontrado_(e)) throw e; } // un fallo pasajero no crea otra carpeta
+    } catch (e) { // borrada o sin permiso sobre ella: otra. Un fallo pasajero no crea carpetas repetidas
+      if (!noEncontrado_(e) && !/granted|permission|permiso/i.test(String(e))) throw e;
+    }
   }
   var nueva = Drive.Files.create({ name: nombre, mimeType: 'application/vnd.google-apps.folder' });
   props.setProperty(clave, nueva.id);

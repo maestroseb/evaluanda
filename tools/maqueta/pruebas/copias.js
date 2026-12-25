@@ -53,12 +53,14 @@ var n0 = m.vivas().length; m.ej(function (c) { return c.respaldoAutomatico(); })
 ok(m.lista().length === 7 && n0 === 7, 'el mismo día no se repite');
 
 // 2) Fallos: nada a medias, reintento a la hora y aviso a los días
-var quita;
+var quita, r;
 m.dia(function (c) { quita = cambiar(c, 'SpreadsheetApp.openById', function (a, x) { if (x[0] !== cuad) throw new Error('Service timed out'); return a.apply(null, x); }); }); quita();
 ok(m.vivas().length === 7 && !m.props().respaldoCurso && m.props().respaldoFallo, 'si falla a medias, el archivo se retira');
 m.ej(function (c) { c.respaldoAutomatico(); }); ok(m.vivas().length === 7 && m.props().respaldoFallo, 'no se reintenta en cada apertura');
-var d = [0, 1, 2].map(function () { var r = m.dia(function (c) { quita = cambiar(c, 'Drive.Files.create', lanza('Internal error')); }).r; quita(); return r; });
-ok(d[0] === 0 || d[0] < 3, 'los primeros días no avisa'); ok(d[2] >= 3, 'tras varios días sin copia, avisa (' + d + ')');
+m.dia(); // racha limpia
+reloj += 14 * 24 * H; // vacaciones
+var d = [0, 1, 2, 3].map(function () { var r = m.dia(function (c) { quita = cambiar(c, 'Drive.Files.create', lanza('Internal error')); }).r; quita(); return r; });
+ok(!d[0] && !d[1] && !d[2], 'los primeros días no avisa, tampoco tras unas vacaciones'); ok(d[3] === 3, 'tras varios días sin copia, avisa (' + d + ')');
 m.dia(); ok(!m.props().respaldoFallo && m.vivas().length === 7, 'y se recupera sola');
 quita = null; var carp = Object.keys(m.st.drive).filter(function (x) { return /^dir_/.test(x); }).length;
 m.dia(function (c) { quita = cambiar(c, 'Drive.Files.get', lanza('Internal error')); }); quita();
@@ -69,8 +71,19 @@ reloj += 24 * H;
 var cortada = m.ej(function (c) { return c.Drive.Files.create({ name: 'a medias', mimeType: 'application/vnd.google-apps.spreadsheet', parents: [car] }).id; }).r;
 m.props().respaldoCurso = JSON.stringify({ t: reloj, id: cortada });
 ok(/Ya se está haciendo/.test(m.ej(function (c) { return c.copiaDeSeguridadAhora(); }).error), 'con una copia en marcha, no empieza otra');
-reloj += H; m.ej(function (c) { c.respaldoAutomatico(); });
+reloj += 2 * H; m.ej(function (c) { c.respaldoAutomatico(); });
 ok(m.st.drive[cortada].trashed && m.vivas().length === 7 && m.lista().indexOf(cortada) < 0, 'la que se cortó se retira en la siguiente');
+
+var avisos = [];
+for (i = 0; i < 5; i++) avisos.push(m.dia(function (c) { // el corte no pasa por el catch: queda respaldoCurso
+  m.props().respaldoCurso = JSON.stringify({ t: reloj - 2 * H }); quita = cambiar(c, 'Drive.Files.create', lanza('x'));
+}).r), quita();
+ok(avisos[4] >= 3, 'si siempre se corta, también avisa (' + avisos + ')'); m.dia();
+var q3; m.dia(function (c) {
+  quita = cambiar(c, 'SpreadsheetApp.openById', function (a, x) { if (x[0] !== cuad) throw new Error('timeout'); return a.apply(null, x); });
+  q3 = cambiar(c, 'Drive.Files.update', lanza('Internal error'));
+}); quita(); q3();
+ok(m.vivas().length === 8, 'si tampoco se deja tirar…'); m.dia(); ok(m.vivas().length === 7, '…se retira en la siguiente');
 
 // 4) Las de antes (ss.copy): la app no las ve; salen de la lista sin quedarse pendientes para siempre
 var v = mundo('viejas'), viejas = [];
@@ -83,12 +96,20 @@ ok(v.vivas().length === 7 && v.lista().every(function (id) { return viejas.index
 var nota = function (c) { return c.abrirCuaderno_().getSheetByName('_clases').getDataRange().getValues().length; }, filas = v.ej(nota).r, r5 = v.lista()[6];
 v.ej(function (c) { c.abrirCuaderno_().getSheetByName('_clases').appendRow(['x', 'Otra']); });
 ok(v.ej(nota).r === filas + 1 && v.ej(function (c) { return c.restaurarRespaldo(r5); }).r.ok && v.ej(nota).r === filas, 'restaurar la más antigua recupera sus datos');
+ok(v.lista().length === 8 && !v.st.drive[r5].trashed, 'y restaurar no retira ninguna copia, tampoco la elegida');
+var hoja = function (n) { return v.st.ss[v.props().cuadernoId].sheets.filter(function (s) { return s.name === n; })[0]; };
+v.ej(function (c) { var s = c.abrirCuaderno_().getSheetByName('_asistencia'); for (var i = 0; i < 60; i++) s.appendRow(['e' + i]); });
+var conAsis = v.ej(function (c) { return c.copiaDeSeguridadAhora(); }).r.id;
+v.ej(function (c) { var s = c.abrirCuaderno_().getSheetByName('_asistencia'); s.deleteRows(12, s.getMaxRows() - 11); });
+r = v.ej(function (c) { return c.restaurarRespaldo(conAsis); });
+ok(!r.error && hoja('_asistencia').data.filter(function (f) { return f && /^e\d/.test(f[0]); }).length === 60, 'restaurar más filas de las que caben amplía la hoja');
+v.dia(); ok(v.lista().length === 7, 'la copia siguiente vuelve a dejar 7');
 
 // 6) Un fallo pasajero al abrir el cuaderno NO lo cambia por una copia
 var suyo = v.props().cuadernoId;
 function abre(retocar) { return v.ej(function (c) { return c.abrirCuaderno_().getId(); }, retocar); }
 var no = function (c) { quita = cambiar(c, 'SpreadsheetApp.openById', function (a, x) { if (x[0] === suyo) throw new Error('Service Spreadsheets failed'); return a.apply(null, x); }); };
-var r = abre(no); quita();
+r = abre(no); quita();
 ok(/No pudimos abrir/.test(r.error) && v.props().cuadernoId === suyo && abre().r === suyo, 'fallo pasajero: avisa y conserva el cuaderno');
 var q2; r = abre(function (c) { no(c); q2 = cambiar(c, 'Sheets.Spreadsheets.get', lanza('The service is currently unavailable')); }); quita(); q2();
 ok(/No pudimos abrir/.test(r.error) && v.props().cuadernoId === suyo, 'y también si Sheets tampoco responde');
@@ -98,12 +119,21 @@ ok(v.st.ss[suyo].name === 'Evaluanda — Cuaderno', 'el cuaderno en uso no se qu
 
 // 7) Si de verdad ya no existe, se adopta la última copia; y el anterior se puede recuperar
 var guardado = v.st.ss[suyo], ult = v.lista()[0]; delete v.st.ss[suyo];
+r = abre(function (c) { quita = cambiar(c, 'SpreadsheetApp.openById', function (a, x) { if (x[0] === ult) throw new Error('Service failed'); return a.apply(null, x); }); }); quita();
+ok(/última copia/.test(r.error) && !v.props().cuadernoId, 'si la última copia falla un momento, no se conforma con otra más vieja');
+r = abre(function (c) { quita = cambiar(c, 'Sheets.Spreadsheets.get', lanza('unavailable')); c.Datos.asegurarEsquema_ = lanza('timeout'); }); quita();
+ok(r.error && v.lista()[0] === ult, 'si se corta al adoptarla, sigue en la lista');
+v.st.drive[ult].trashed = true;
 ok(abre().r === ult && v.props().cuadernoIdHuerfano === suyo, 'cuaderno borrado: sigue con la última copia');
-ok(v.st.drive[ult].parents[0] === 'root' && v.lista().indexOf(ult) < 0, 'que sale de la carpeta y de la lista de copias');
+ok(v.st.drive[ult].parents[0] === 'root' && !v.st.drive[ult].trashed && v.lista().indexOf(ult) < 0, 'que sale de la carpeta y de la lista de copias');
 ok(v.ej(function (c) { return c.listarRespaldos(); }).r.anterior === null, 'sin cuaderno anterior que abra, no se ofrece');
 v.st.ss[suyo] = guardado;
 var l = v.ej(function (c) { return c.listarRespaldos(); }).r;
 ok(l.anterior && l.anterior.id === suyo && /^\d{4}-\d\d-\d\d$/.test(l.anterior.desde), 'si existe, se ofrece con su fecha');
 v.ej(function (c) { return c.revincularCuaderno(suyo); });
 ok(abre().r === suyo && v.ej(function (c) { return c.listarRespaldos(); }).r.anterior.id === ult, 'se vuelve a él, y se puede deshacer');
+ok(v.ej(function (c) { return c.listarRespaldos(); }).r.anterior.desde === '', 'y ya no dice que la app no pudo abrirlo');
+var deLista = v.lista()[3]; v.ej(function (c) { return c.revincularCuaderno(deLista); });
+for (i = 0; i < 9; i++) v.dia();
+ok(abre().r === deLista && !v.st.drive[deLista].trashed && v.lista().indexOf(deLista) < 0, 'una copia revinculada a mano nunca se poda');
 fs.rmSync(TMP, { recursive: true });
