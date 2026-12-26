@@ -42,7 +42,9 @@ coordine lo digital, es la persona indicada.
    ```
 
    Se abrirá el navegador: entra con la cuenta que elegiste. Luego te preguntará **quién podrá usar la app**. Lo normal
-   es **solo la gente de tu centro**. Si no tenéis cuentas propias, lee antes [Sin cuentas del centro](#sin-cuentas-del-centro).
+   es **solo las cuentas de tu dominio** (lo que va detrás de la @). Ojo: si es `g.educaand.es`, ese dominio lo comparten
+   todos los centros públicos de Andalucía, y podrá entrar cualquiera que tenga el enlace; cada docente ve solo su
+   propio cuaderno. Si no tenéis cuentas propias, lee antes [Sin cuentas del centro](#sin-cuentas-del-centro).
 6. Al final aparece la **dirección de tu Evaluanda**. **Ábrela tú antes que nadie**: pregunta la comunidad autónoma, y
    lo que elijas valdrá para todo el centro.
 7. **Guarda bien el archivo `instalacion.json`** que ha aparecido en la carpeta. Lo necesitarás para actualizar.
@@ -84,7 +86,7 @@ tu GitHub y a tus proyectos de Google: comprueba antes que tu centro lo permite.
    ahí el contenido del [archivo original](../appsscript.json).
 7. Pulsa **Implementar → Nueva implementación** y elige **Aplicación web**:
    - *Ejecutar como*: **Usuario que accede a la aplicación web**. Es importante: así cada docente usa su propio Drive.
-   - *Quién tiene acceso*: la gente de tu centro.
+   - *Quién tiene acceso*: las cuentas de tu dominio (en `g.educaand.es`, las de todos los centros públicos de Andalucía).
 8. Copia la dirección que termina en `/exec` y **ábrela tú antes que nadie** para elegir la comunidad autónoma.
 
 **Para actualizar:**

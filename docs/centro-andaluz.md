@@ -13,8 +13,8 @@ concertados y privados.
 ## Los pasos
 
 1. **Habladlo con dirección** y con quien lleve la protección de datos. Tienen [su propia guía](proteccion-de-datos.md).
-2. **[Instaladla](instalar.md)** con una cuenta del centro. Cuando pregunte quién podrá usarla, elegid solo la gente del
-   centro.
+2. **[Instaladla](instalar.md)** con una cuenta del centro. Cuando pregunte quién podrá usarla, elegid **solo las
+   cuentas de vuestro dominio**.
 3. **Abridla y elegid «Andalucía».** Los criterios y los saberes básicos andaluces de Infantil, Primaria, ESO y
    Bachillerato aparecen solos.
 4. **Probadla** dos o tres personas durante unos días.

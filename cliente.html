@@ -157,16 +157,72 @@ var App = (function () {
   // inicial y última vista— para PINTAR YA al reabrir, sin esperar los ~5 s del
   // servidor; los datos frescos llegan por detrás y refrescan. Es solo caché de
   // LECTURA: nunca escribe en Drive, así que en el peor caso enseña algo unos
-  // segundos desactualizado, nunca pierde nada. No guarda alumnado ni notas
-  // (eso se carga aparte): aquí solo van metadatos de clases y contenido del
-  // planificador. Se sube CACHE_V cuando cambia la forma de lo guardado.
+  // segundos desactualizado, nunca pierde nada. No guarda la lista del alumnado ni
+  // sus notas (eso se carga aparte): aquí solo van metadatos de clases y contenido
+  // del planificador. Se sube CACHE_V cuando cambia la forma de lo guardado.
+  // Lo de DE_PROFE_ (notas personales y tareas, que pueden nombrar alumnado, y por
+  // dónde iba) lleva el usuario en la clave: en un equipo compartido nadie ve lo de otro.
   var CACHE_V = 1;
-  function cacheGet_(k) {
-    try { var s = localStorage.getItem('ea:' + k); return s ? JSON.parse(s) : null; }
+  var DE_PROFE_ = { 'apuntes': 1, 'apuntes-sucios': 1, 'tareas': 1, 'tareas-sucias': 1,
+    'notas-ui': 1, 'vista': 1, 'pestanas': 1, 'ultClase': 1, 'ses-pend': 1 };
+  var SUCIOS_DE_ = { 'apuntes': 'apuntes-sucios', 'tareas': 'tareas-sucias' }; // sus marcas de «sin enviar»
+  var cacheProfe_ = ''; // de quién es lo que se lee y se guarda ahora
+  function cacheClave_(k, u) {
+    return 'ea:' + k + (DE_PROFE_[k] ? ':' + (u || cacheProfe_) : '');
+  }
+  /** Algo personal sin saber aún de quién: ni se lee ni se toca (puede ser de otra persona). */
+  function cacheSinDueno_(k) { return DE_PROFE_[k] && !cacheProfe_; }
+  function cacheGet_(k, u) {
+    if (!u && cacheSinDueno_(k)) return null;
+    try { var s = localStorage.getItem(cacheClave_(k, u)); return s ? JSON.parse(s) : null; }
     catch (e) { return null; }
   }
-  function cacheSet_(k, v) { try { localStorage.setItem('ea:' + k, JSON.stringify(v)); } catch (e) {} }
-  function cacheDel_(k) { try { localStorage.removeItem('ea:' + k); } catch (e) {} }
+  function cacheSet_(k, v) { if (cacheSinDueno_(k)) return; try { localStorage.setItem(cacheClave_(k), JSON.stringify(v)); } catch (e) {} }
+  function cacheDel_(k) { if (cacheSinDueno_(k)) return; try { localStorage.removeItem(cacheClave_(k)); } catch (e) {} }
+  /**
+   * Fija de quién es la caché y borra las notas y tareas que otra persona dejó en este navegador,
+   * salvo si tiene cambios sin enviar (esperan a que vuelva).
+   */
+  function fijarCacheProfe_(u) {
+    if (!u) return;
+    cacheProfe_ = u;
+    repartirCacheVieja_(u);
+    try {
+      Object.keys(localStorage).forEach(function (k) {
+        var m = /^ea:(apuntes|tareas):(.+)$/.exec(k);
+        if (m && m[2] !== u && !cacheGet_(SUCIOS_DE_[m[1]], m[2])) localStorage.removeItem(k);
+      });
+    } catch (e) {}
+  }
+  /**
+   * Lo guardado sin usuario en la clave (por una versión anterior, quizá aún abierta en otra
+   * pestaña): a su dueño. De notas y tareas solo pasa lo que tiene cambios sin enviar, fundido con
+   * lo suyo; el resto está en su cuaderno y no se sabe de quién es: se borra.
+   */
+  function repartirCacheVieja_(u) {
+    function leer(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+    function fundir(suyos, nuevos) { // por id: lo nuevo manda
+      var ids = nuevos.map(function (x) { return x.id; });
+      return (suyos || []).filter(function (x) { return ids.indexOf(x.id) < 0; }).concat(nuevos);
+    }
+    function pasar(k, dueno, valor) { // solo se borra lo viejo si lo nuevo se ha guardado
+      if (valor) localStorage.setItem(cacheClave_(k, dueno), JSON.stringify(valor));
+      localStorage.removeItem('ea:' + k);
+    }
+    try {
+      Object.keys(SUCIOS_DE_).forEach(function (k) {
+        var m = SUCIOS_DE_[k], g = leer('ea:' + m), dueno = (g && g.u) || u, ids = (g && g.ids) || [];
+        var sin = (leer('ea:' + k) || []).filter(function (x) { return ids.indexOf(x.id) >= 0; });
+        ids = sin.map(function (x) { return x.id; });
+        pasar(k, dueno, sin.length && fundir(cacheGet_(k, dueno), sin));
+        pasar(m, dueno, sin.length && { ids: ids.concat(((cacheGet_(m, dueno) || {}).ids || []).filter(function (id) { return ids.indexOf(id) < 0; })) });
+      });
+      var c = leer('ea:ses-pend'), de = (c && c.u) || u;
+      pasar('ses-pend', de, c && c.items && { items: fundir((cacheGet_('ses-pend', de) || {}).items, c.items) });
+      ['notas-ui', 'vista', 'pestanas', 'ultClase'].forEach(function (k) { pasar(k, u, !cacheGet_(k, u) && leer('ea:' + k)); });
+    } catch (e) { /* sin almacenamiento o lleno: se queda como estaba */ }
+  }
+  fijarCacheProfe_(window.__ARRANQUE__ && window.__ARRANQUE__.usuario); // si no vino con la página: conocerProfe_
 
   /** Aplica el estado inicial: cabecera de cuenta, módulos por bandera y selector. */
   function aplicarEstadoInicial_(e) {
@@ -226,7 +282,7 @@ var App = (function () {
       elSub.title = e.usuario;
     }
     pintarAvatarPerfil_(principal);
-    pendIniciar_(e.usuario); // cola sin conexión (y envío de lo que quedara)
+    if (cacheProfe_) pendIniciar_(e.usuario); // (con la foto aún no se sabe quién es) cola sin conexión (y envío de lo que quedara)
     activarRubricasSiFlag_(); // revela el módulo de rúbricas si el usuario lo tiene
     activarPlannerSiFlag_();  // ídem con el planificador (en pruebas)
     activarCentroSiFlag_();   // acceso «Centro» si perteneces a algún centro
@@ -367,9 +423,7 @@ var App = (function () {
     llamar('getEstadoInicial', [], function (e) {
       PERF.estado = perfNow_();     // respuesta recibida
       PERF.server = e && e._perf;   // desglose del servidor
-      // Equipo compartido: si el usuario cambió respecto a la caché, la vista
-      // recordada (una clase concreta…) no es suya; se descarta.
-      if (deCache && cache.e.usuario !== e.usuario) cacheDel_('vista');
+      conocerProfe_(e.usuario); // (la foto podía ser de otra persona: equipo compartido)
       // Sin _perf (diagnóstico) ni planner (pesado y con datos que caducan): la
       // caché de localStorage guarda solo el estado ligero.
       var eSinPerf = {}; for (var k in e) if (k !== '_perf' && k !== 'planner') eSinPerf[k] = e[k];
@@ -386,7 +440,10 @@ var App = (function () {
         });
       } catch (err) { irAVistaInicial_(cacheGet_('vista')); precargarTrasVista_(); }
       tareasFondoArranque_();
-    }, function () { if (window.__quitarCarga) window.__quitarCarga(); }); // fallo: que se vea el aviso de error
+    }, function () { // fallo: que se vea el aviso de error (y se sigue con la foto, si la hay)
+      if (deCache) { conocerProfe_(cache.e.usuario); pendIniciar_(cache.e.usuario); }
+      if (window.__quitarCarga) window.__quitarCarga();
+    });
   }
 
   /**
@@ -799,15 +856,28 @@ var App = (function () {
    */
   function guardarSucios_(clave, mapa) {
     var ids = Object.keys(mapa);
-    if (ids.length) cacheSet_(clave, { u: estado && estado.usuario, ids: ids }); else cacheDel_(clave);
+    if (ids.length) cacheSet_(clave, { ids: ids }); else cacheDel_(clave);
   }
-  /** Recupera esas marcas (una vez, y solo si son de este profe). Devuelve si había. */
+  /** Recupera esas marcas (una vez). Devuelve si había. */
   function restaurarSucios_(clave, mapa, existe) {
     var g = cacheGet_(clave);
-    // (Sin estado aún —arranque sin caché—: la caché local es de este navegador y vale.)
-    if (!g || (estado && g.u && g.u !== estado.usuario)) return false;
+    if (!g) return false;
     (g.ids || []).forEach(function (id) { if (existe(id) && !mapa[id]) mapa[id] = 1; });
     return Object.keys(mapa).length > 0;
+  }
+
+  /** Ya se sabe quién es (el arranque no vino con la página): sus notas, tareas y pestañas. */
+  function conocerProfe_(u) {
+    if (cacheProfe_) return;
+    fijarCacheProfe_(u);
+    pestanas_ = cacheGet_('pestanas') || [];
+    ultClase_ = cacheGet_('ultClase') || '';
+    apuntes_ = cacheGet_('apuntes') || [];
+    notasUi_ = cacheGet_('notas-ui') || {};
+    var tocadas = tareas_.filter(function (t) { return tareaSucia_[t.id]; }); // (desde el planificador, mientras)
+    tareas_ = (cacheGet_('tareas') || []).filter(function (t) { return !tareaSucia_[t.id]; }).concat(tocadas);
+    marcarBotonNotas_();
+    if (notasUi_.abierta && !esMovil()) abrirNotas(true);
   }
 
   function notasEl_(id) { return document.getElementById(id); }
@@ -841,6 +911,7 @@ var App = (function () {
   function toggleNotas() { if (notasUi_.abierta && !notasEl_('notas').hidden) cerrarNotas(); else abrirNotas(); }
   /** Abre el pósit: pinta ya lo guardado en el navegador y refresca del servidor. */
   function abrirNotas(desdeArranque) {
+    if (!cacheProfe_) return avisoOk('Cargando tus notas. Vuelve a abrirlas en un momento.'); // ver conocerProfe_
     var el = notasEl_('notas');
     if (!apunteCableado_) {
       var body = notasEl_('notas-body');
@@ -894,8 +965,9 @@ var App = (function () {
     var antes = act ? act.html : '';
     fusionarApuntes_(lista);
     var ahora = apunteActivo_();
-    // El texto solo se repinta si cambió y no se está escribiendo en él.
-    pintarNotas_(document.activeElement !== body && (!ahora || ahora.html !== antes || ahora !== act));
+    // El texto solo se repinta si cambió y no se está escribiendo en él; si la nota pasa a ser otra
+    // (se abrió sin copia local y ahora llega la suya), siempre: si no, se teclearía encima de ella.
+    pintarNotas_(!ahora || !act || ahora.id !== act.id || (document.activeElement !== body && ahora.html !== antes));
     marcarBotonNotas_();
   }
   /** Lista del servidor: manda, salvo las notas con cambios aún sin guardar. */
@@ -925,8 +997,7 @@ var App = (function () {
     if (apuntesPrevios_) return false;
     apuntesPrevios_ = true;
     var g = cacheGet_('apuntes-sucios');
-    // (Sin estado aún —arranque sin caché—: la caché local es de este navegador y vale.)
-    if (!g || (estado && g.u && g.u !== estado.usuario)) return false;
+    if (!g) return false;
     var srv = {}, hay = false;
     lista.forEach(function (x) { srv[x.id] = x; });
     (g.ids || []).forEach(function (id) {
@@ -27537,6 +27608,7 @@ var App = (function () {
   }
   function pendClave_() { return 'ea:pend:' + pendUsuario_; }
   function pendGuardar_() {
+    if (!pendUsuario_) return; // aún no se sabe de quién es: la guarda pendIniciar_
     try {
       if (pend_.length) localStorage.setItem(pendClave_(), JSON.stringify(pend_));
       else localStorage.removeItem(pendClave_());
@@ -27829,11 +27901,13 @@ var App = (function () {
   function pendIniciar_(usuario) {
     if (pendUsuario_ || !usuario) return;
     pendUsuario_ = usuario;
-    var g = null;
+    var g = null, ya = pend_; // ya: lo encolado antes de saber quién es (más nuevo: manda)
     try { g = JSON.parse(localStorage.getItem(pendClave_()) || 'null'); } catch (e) {}
     pend_ = (Array.isArray(g) ? g : []).filter(function (p) {
-      return p && PEND_FNS_[p.fn] && Array.isArray(p.a);
-    });
+      return p && PEND_FNS_[p.fn] && Array.isArray(p.a) &&
+        !ya.some(function (x) { return x.k === p.k || String(p.k).indexOf(x.k + '|') === 0; });
+    }).concat(ya);
+    if (ya.length) pendGuardar_();
     ['online', 'offline'].forEach(function (ev) {
       window.addEventListener(ev, function () { pintarPend_(); enviarPendientes(); });
     });
@@ -38991,7 +39065,7 @@ var App = (function () {
       return { op: p.op, id: id, payload: p.payload, base: p.base, curso: p.curso,
         local: notasEnVuelo[id] || sesionDeCache_(id) || p.local };
     });
-    if (items.length) cacheSet_('ses-pend', { u: estado && estado.usuario, items: items });
+    if (items.length) cacheSet_('ses-pend', { items: items });
     else cacheDel_('ses-pend');
   }
   /**
@@ -39056,7 +39130,7 @@ var App = (function () {
   function reanudarColaSes_() {
     if (colaSesReanudada_ || !estado) return;
     var g = cacheGet_('ses-pend');
-    if (!g || !g.items || g.u !== estado.usuario) return; // de otro profe en este equipo: se queda para él
+    if (!g || !g.items) return;
     colaSesReanudada_ = true;
     var crear = [];
     g.items.forEach(function (it) {
