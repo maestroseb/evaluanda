@@ -1,11 +1,23 @@
 # Evaluanda
 
+![Evaluanda: evalúa por criterios, sin fórmulas](docs/capturas/portada.jpg)
+
 Un cuaderno digital para **evaluar por criterios** (LOMLOE), hecho por un docente para docentes: grupos, unidades,
 actividades, rúbricas, planificador e informes.
 
 Se usa desde el navegador, también en el móvil. Las notas de cada docente se guardan en **su propio Google Drive**.
 
 [Conoce el proyecto](https://evaluanda.github.io) · [Aprende a usarla](https://evaluanda.github.io/guia-companeros.html)
+
+## Así es por dentro
+
+| | |
+|---|---|
+| **Notas.** Pones la nota y el resto se calcula solo<br>[![Rejilla de notas de una unidad](docs/capturas/notas.jpg)](docs/capturas/notas.jpg) | **Rúbricas.** Se evalúan a golpe de clic<br>[![Rúbrica de una exposición oral](docs/capturas/rubrica.jpg)](docs/capturas/rubrica.jpg) |
+| **Planificador.** Tu semana, de un vistazo<br>[![Planificador semanal con el horario](docs/capturas/planificador.jpg)](docs/capturas/planificador.jpg) | **Informes.** Uno por cada alumno o alumna<br>[![Informe individual](docs/capturas/informe.jpg)](docs/capturas/informe.jpg) |
+| **Plano de clase.** Sitios y equipos<br>[![Plano de clase con equipos](docs/capturas/plano.jpg)](docs/capturas/plano.jpg) | **Tema oscuro**<br>[![Rejilla de notas en tema oscuro](docs/capturas/tema-oscuro.jpg)](docs/capturas/tema-oscuro.jpg) |
+
+<sub>Los nombres y las notas de las capturas son inventados. El botón «Enviar a Séneca» solo sirve en Andalucía.</sub>
 
 ## ¿Qué necesitas?
 
