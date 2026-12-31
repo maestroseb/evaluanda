@@ -1741,6 +1741,29 @@ ok(rolEn_(pRost, 'b@x') === '' && rolEn_(pRost, 'z@x') === '' && rolEn_({}, 'a@x
 ok(/exigirMiembro_\(cId\)\.programaciones/.test(cenSrc) && /if \(!miRol\) return vacia/.test(cenSrc), 'vista_ y programacion_ exigen ser miembro');
 var pcSrc = fs.readFileSync(path.join(RAIZ, 'PlanCompartido.gs'), 'utf8');
 ok((pcSrc.match(/Centro\.exigirMiembro_\(cId\)/g) || []).length === 2, 'PlanCompartido: estado_ y listar_ exigen ser miembro');
+// Centro firmado por OTRA instalación: esta no lo vuelve a firmar (daría por bueno un admin puesto a mano en la hoja).
+(function () {
+  var CENTRO_ESQUEMA = { _roster: ['email', 'nombre', 'rol', 'estado', 'unido', 'propuesto', 'firma', 'puesto'] };
+  var meta = {}, ScriptApp = { getScriptId: function () { return 'MIA'; } };
+  function getMeta_(ss, k) { return meta[k] || ''; }
+  eval(bloque(cenSrc, 'function exigirSinFirmas_('));
+  function hoja(firmas) {
+    return { getSheetByName: function () { return { getLastRow: function () { return firmas.length + 1; },
+      getRange: function () { return { getValues: function () { return firmas.map(function (f) { return [f]; }); } }; } }; } };
+  }
+  function lanza(ss) { try { exigirSinFirmas_(ss); return ''; } catch (e) { return e.message; } }
+  ok(lanza(hoja(['', ''])) === '' && lanza(hoja([])) === '', 'exigirSinFirmas_: claustro sin firmas (centro antiguo) → se puede firmar');
+  meta = { instalacionId: 'OTRA', instalacion: 'https://script.google.com/macros/s/OTRA/exec' };
+  ok(/Entra por su enlace: https:\/\/script\.google\.com\/macros\/s\/OTRA\/exec/.test(lanza(hoja(['', '1.abc']))), 'exigirSinFirmas_: firmado por otra → manda a su enlace');
+  meta.instalacion = 'https://script.google.com/a/macros/g.educaand.es/s/OTRA/exec';
+  ok(/Entra por su enlace: https:\/\/script\.google\.com\/a\/macros\/g\.educaand\.es\/s\/OTRA\/exec/.test(lanza(hoja(['1.abc']))), 'exigirSinFirmas_: enlace de cuenta Workspace (/a/macros/dominio) → se enseña');
+  meta.instalacion = 'javascript:alert(1)';
+  ok(/Pide a quien lo administra/.test(lanza(hoja(['1.abc']))), 'exigirSinFirmas_: enlace de _meta que no es de Apps Script → no se enseña');
+  meta = { instalacionId: 'MIA' };
+  ok(lanza(hoja(['1.abc'])) === '', 'exigirSinFirmas_: lo firmó esta misma (perdió su estado) → se rehace como antes');
+  ok(/exigirSinFirmas_\(ss\); \/\/ fuera del try/.test(cenSrc) && /estado_\(cId\)\) return; \/\/ otra persona acaba de hacerlo\n\s*exigirSinFirmas_\(ss\);/.test(cenSrc),
+    'Centro: abrir_ y firmarExistente_ (bajo el lock) comprueban las firmas de otra instalación');
+})();
 // La descripción de otro docente se analiza en un documento inerte: en el de la página, un <img onerror> se dispara antes de limpiarlo.
 (function () {
   var vivos = 0, inertes = 0;

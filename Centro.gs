@@ -351,6 +351,7 @@ var Centro = (function () {
     setMeta_(ss, 'adminEmail', yo_());
     setMeta_(ss, 'rev', 0);
     setMeta_(ss, 'creado', new Date().toISOString());
+    apuntarInstalacion_(ss);
     if (defecto && CENTRO_ESQUEMA[defecto.getName()] === undefined) ss.deleteSheet(defecto);
   }
 
@@ -383,6 +384,42 @@ var Centro = (function () {
       if (datos[i][0] === clave) { sh.getRange(i + 1, 2).setValue(sinFormula_(valor)); return; }
     }
     sh.appendRow([clave, sinFormula_(valor)]);
+  }
+
+  /** Enlace /exec de ESTA instalación ('' si no se sabe). Se apunta en _meta del centro que firma. */
+  function urlInstalacion_() {
+    try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; }
+  }
+
+  /**
+   * Apunta en _meta qué instalación firma este centro: su proyecto ('instalacionId', lo que se compara:
+   * la URL cambia con la cuenta, /dev o la implementación) y su enlace ('instalacion', solo para enseñarlo).
+   * Escribe solo si cambia. Antes de escribir firmas: si falla, la propia instalación no se ve como otra.
+   */
+  function apuntarInstalacion_(ss) {
+    var id = ScriptApp.getScriptId(), url = urlInstalacion_(), meta = {};
+    ss.getSheetByName('_meta').getDataRange().getValues().forEach(function (r) { meta[r[0]] = String(r[1]); });
+    if (meta.instalacionId !== id) setMeta_(ss, 'instalacionId', id);
+    if (url && meta.instalacion !== url) setMeta_(ss, 'instalacion', url); // sin enlace (editor, activador): se deja el que hubiera
+  }
+
+  /**
+   * ¿El claustro ya lleva firmas? Entonces lo firmó OTRA instalación (cada una tiene su clave): esta
+   * no puede comprobarlas y nunca debe volver a firmarlo dando por bueno lo que diga la hoja, que
+   * cualquier miembro edita (se nombraría admin a mano). Se le manda a la instalación del centro.
+   * Frena el caso accidental (abrir un centro desde otra copia), no a un miembro que vacíe las firmas
+   * o cambie _meta a mano: eso pide firma asimétrica (pendiente).
+   */
+  function exigirSinFirmas_(ss) {
+    var sh = ss.getSheetByName('_roster'), col = CENTRO_ESQUEMA._roster.indexOf('firma') + 1;
+    var n = sh.getLastRow() - 1;
+    var firmado = n > 0 && sh.getRange(2, col, n, 1).getValues().some(function (r) { return String(r[0]).trim(); });
+    if (!firmado) return;
+    if (String(getMeta_(ss, 'instalacionId')) === ScriptApp.getScriptId()) return; // la firmó esta y perdió su estado: se rehace
+    var url = String(getMeta_(ss, 'instalacion') || '').trim();
+    if (!/^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(url)) url = '';
+    throw new Error('Este centro se gestiona desde otra instalación de Evaluanda. ' + (url
+      ? 'Entra por su enlace: ' + url : 'Pide a quien lo administra el enlace de su instalación.'));
   }
 
   function getMeta_(ss, clave) {
@@ -603,6 +640,7 @@ var Centro = (function () {
     var cId = ss.getId();
     conLockCentro_(function () {
       if (CentroFirma.estado_(cId)) return; // otra persona acaba de hacerlo
+      exigirSinFirmas_(ss);
       var vistos = {}, lista = leerRoster_(ss).filas.filter(function (m) {
         m.propuesto = '';
         return !vistos[m.email] && (vistos[m.email] = true);
@@ -649,6 +687,7 @@ var Centro = (function () {
   function firmarRoster_(ss, lista, n, principal) {
     var sh = ss.getSheetByName('_roster'), cId = ss.getId();
     var todas = sh.getRange(1, 1, sh.getLastRow(), CENTRO_ESQUEMA._roster.length).getValues();
+    apuntarInstalacion_(ss); // los centros firmados antes de apuntarla la ganan aquí
     lista.forEach(function (m) { if (!m.quitar) todas[m.fila - 1] = valoresRoster_(cId, m, n); });
     if (todas.length > 1) CentroFirma.escribir_(sh, 2, todas.slice(1));
     lista.filter(function (m) { return m.quitar; }).map(function (m) { return m.fila; })
@@ -759,6 +798,7 @@ var Centro = (function () {
     }
     asegurar_(ss);
     if (!CentroFirma.estado_(centroId)) {
+      exigirSinFirmas_(ss); // fuera del try: su mensaje es para el profe
       try { firmarExistente_(ss); }
       catch (e) { // p. ej. pestañas protegidas en la hoja
         Logger.log('Centro.firmarExistente_: ' + e);
