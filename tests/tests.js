@@ -1741,6 +1741,24 @@ ok(rolEn_(pRost, 'b@x') === '' && rolEn_(pRost, 'z@x') === '' && rolEn_({}, 'a@x
 ok(/exigirMiembro_\(cId\)\.programaciones/.test(cenSrc) && /if \(!miRol\) return vacia/.test(cenSrc), 'vista_ y programacion_ exigen ser miembro');
 var pcSrc = fs.readFileSync(path.join(RAIZ, 'PlanCompartido.gs'), 'utf8');
 ok((pcSrc.match(/Centro\.exigirMiembro_\(cId\)/g) || []).length === 2, 'PlanCompartido: estado_ y listar_ exigen ser miembro');
+// Las marcas de versión del cuaderno solo suben: un código más viejo no lo abre (ni lo rebaja).
+(function () {
+  var HOJAS = { META: '_meta' }, CONFIG = { ESQUEMA_VERSION: 59, MCP_COMPAT: 2 }, filas;
+  eval(bloque(fs.readFileSync(path.join(RAIZ, 'Datos.gs'), 'utf8'), 'function exigirVersion_('));
+  var ss = { getSheetByName: function () { return { getDataRange: function () { return { getValues: function () { return filas; } }; } }; } };
+  function lanza() { try { exigirVersion_(ss); return ''; } catch (e) { return e.versionNueva ? e.message : 'OTRO'; } }
+  filas = [['clave', 'valor'], ['esquemaVersion', 59], ['mcpCompat', 2]];
+  ok(lanza() === '', 'exigirVersion_: cuaderno de la misma versión → se abre');
+  filas = [['clave', 'valor'], ['esquemaVersion', 40]];
+  ok(lanza() === '', 'exigirVersion_: cuaderno antiguo → se abre (se migra)');
+  filas = [['clave', 'valor'], ['esquemaVersion', 60], ['mcpCompat', 2]];
+  ok(lanza() === '', 'exigirVersion_: más nuevo pero compatible (aditivo) → se abre: «Volver atrás» sirve');
+  filas = [['clave', 'valor'], ['esquemaVersion', 61], ['mcpCompat', 3]];
+  ok(/versión más nueva.*v61; esta es la v59/.test(lanza()), 'exigirVersion_: cambio no aditivo (mcpCompat mayor) → no se abre');
+  var d = fs.readFileSync(path.join(RAIZ, 'Datos.gs'), 'utf8');
+  ok(/esquemaOk'\) === marca\) return;\n\s*var previas = exigirVersion_\(ss\);/.test(d) && /Math\.max\(CONFIG\.ESQUEMA_VERSION, previas\.esquemaVersion/.test(d) && (d.match(/\.versionNueva\) throw e2?;/g) || []).length === 2,
+    'abrirCuaderno_: el aviso de versión nueva no se confunde con un fallo al abrir');
+})();
 // Centro firmado por OTRA instalación: esta no lo vuelve a firmar (daría por bueno un admin puesto a mano en la hoja).
 (function () {
   var CENTRO_ESQUEMA = { _roster: ['email', 'nombre', 'rol', 'estado', 'unido', 'propuesto', 'firma', 'puesto'] };

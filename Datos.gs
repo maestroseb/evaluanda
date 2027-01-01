@@ -277,6 +277,7 @@ function abrirCuadernoSinMemo_() {
       Datos.asegurarEsquema_(ss);
       return ss;
     } catch (e) {
+      if (e && e.versionNueva) throw e; // el cuaderno abre: es de una versión más nueva (ver exigirVersion_)
       // No tocamos la propiedad aquí: puede ser un fallo transitorio. La
       // decisión (recuperar, recrear o avisar) se toma abajo, con el lock tomado.
     }
@@ -295,6 +296,7 @@ function abrirCuadernoSinMemo_() {
         Datos.asegurarEsquema_(existente);
         return existente;
       } catch (e2) {
+        if (e2 && e2.versionNueva) throw e2;
         // Teníamos un id guardado y NO abre. NUNCA damos por hecho que "ya no
         // existe": openById también lanza por fallos transitorios (backend de
         // Drive/Sheets caído, timeout, límite de cuota, permisos que aún se
@@ -459,14 +461,36 @@ var Datos = (function () {
   function asegurarEsquema_(ss) {
     var marca = CONFIG.ESQUEMA_VERSION + ':' + ss.getId();
     if (propUsuario_('esquemaOk') === marca) return;
+    var previas = exigirVersion_(ss);
     Object.keys(ESQUEMA).forEach(function (nombre) {
       var sh = ss.getSheetByName(nombre);
       if (!sh) { crearHoja_(ss, nombre, ESQUEMA[nombre]); return; }
       asegurarColumnas_(sh, ESQUEMA[nombre]);
     });
-    setMeta_(ss, 'esquemaVersion', CONFIG.ESQUEMA_VERSION);
-    setMeta_(ss, 'mcpCompat', CONFIG.MCP_COMPAT); // lo lee la API del conector de IA
+    // Solo suben: un código más viejo (pero compatible) no rebaja lo que apuntó uno más nuevo.
+    setMeta_(ss, 'esquemaVersion', Math.max(CONFIG.ESQUEMA_VERSION, previas.esquemaVersion || 0));
+    setMeta_(ss, 'mcpCompat', Math.max(CONFIG.MCP_COMPAT, previas.mcpCompat || 0)); // lo lee la API del conector de IA
     ponerPropUsuario_('esquemaOk', marca);
+  }
+
+  /**
+   * Marcas de versión del cuaderno en _meta ({ esquemaVersion, mcpCompat }). Solo suben (asegurarEsquema_).
+   * Un código más viejo sigue abriendo un cuaderno más nuevo si el cambio fue aditivo (como el conector de
+   * IA): así «Volver atrás» sirve. Si el cuaderno trae un cambio NO aditivo (mcpCompat mayor que el de este
+   * código), no se abre: escribiría formatos que la versión nueva ya no entiende. Se mira donde
+   * asegurarEsquema_ mira la hoja: una vez por versión y cuaderno en cada instalación.
+   */
+  function exigirVersion_(ss) {
+    var sh = ss.getSheetByName(HOJAS.META), meta = {};
+    if (!sh) return meta; // cuaderno sin _meta: asegurarEsquema_ la crea
+    sh.getDataRange().getValues().forEach(function (r) { meta[r[0]] = Number(r[1]) || 0; });
+    if ((meta.mcpCompat || 0) <= CONFIG.MCP_COMPAT) return meta;
+    var e = new Error('Tu cuaderno ya lo ha abierto una versión más nueva de Evaluanda (v' + (meta.esquemaVersion || '?') +
+      '; esta es la v' + CONFIG.ESQUEMA_VERSION + ') con cambios que esta no entiende. Para no estropear tus datos, ' +
+      'esta no lo abre: entra por tu enlace habitual o pide a quien gestiona esta instalación que la actualice. ' +
+      'Tus datos están a salvo.');
+    e.versionNueva = e.deAbrir = true; // deAbrir: el arranque no lo repite (getEstadoInicial)
+    throw e;
   }
 
   /** Añade al final las cabeceras del esquema que aún no estén en la hoja. */
